@@ -1317,3 +1317,33 @@ test("a delta after the session was closed and reopened is not applied to the ol
   await deltaMessage(desk, { baseMtimeMs: 1000, mtimeMs: 2000, first: 1, from: 3, entries: deltaTurns(3, 3), hasEarlier: false });
   await expect.poll(() => openAsks(desk)).toBe(3);
 });
+
+test("a late delta for a session that isn't open is ignored", async ({ context }) => {
+  const both = [sessionRow("session-1", "parser-work", "idle"), sessionRow("session-2", "docs", "idle")];
+  const { desk, phone } = await paired(context, both);
+  await openFirst(phone, desk);
+  await phone.locator(".back").click();
+  await phone.locator(".session-list li", { hasText: "docs" }).click();
+  await expect.poll(() => openAsks(desk)).toBe(2);
+  await desk.evaluate(e => window.desk.send({ type: "conversation", sessionId: "session-2", mtimeMs: 500, entries: e, hasEarlier: false }), deltaTurns(1, 2));
+  await expect(phone.locator(".chat .you")).toHaveCount(2);
+  const shown = await chatText(phone);
+  await deltaMessage(desk, { sessionId: "session-1", baseMtimeMs: 500, mtimeMs: 600, first: 1, from: 3, entries: deltaTurns(3, 3), hasEarlier: false });
+  await phone.evaluate(() => new Promise(r => setTimeout(r, 300)));
+  expect(await openAsks(desk)).toBe(2);
+  expect(await chatText(phone)).toBe(shown);
+});
+
+test("unfitting deltas ask for a whole conversation once until one arrives", async ({ context }) => {
+  const { desk, phone } = await paired(context, LIVE);
+  await openFirst(phone, desk);
+  await fullConversation(desk, 1000, deltaTurns(1, 2));
+  await expect(phone.locator(".chat .you")).toHaveCount(2);
+  const before = await openAsks(desk);
+  await desk.evaluate(d => { window.desk.send(d); window.desk.send(d); }, {
+    type: "conversationDelta", sessionId: "session-1", baseMtimeMs: 999, mtimeMs: 2000, first: 1, from: 3, entries: deltaTurns(3, 3), hasEarlier: false,
+  });
+  await expect.poll(() => openAsks(desk)).toBe(before + 1);
+  await phone.evaluate(() => new Promise(r => setTimeout(r, 300)));
+  expect(await openAsks(desk)).toBe(before + 1);
+});

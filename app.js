@@ -45,6 +45,8 @@ const state = {
   openId: null,
   /** The last full live-window `conversation` message, which a `conversationDelta` builds on. */
   liveConversation: null,
+  /** A whole conversation was asked for and hasn't arrived: unfitting deltas wait for it. */
+  resyncing: false,
   cards: new Map(),
   answered: new Set(),
   status: "connecting",
@@ -192,6 +194,7 @@ document.addEventListener("visibilitychange", () => {
 function openSession(id) {
   state.openId = id;
   state.liveConversation = null;
+  state.resyncing = true;
   if (state.unseen.delete(id)) renderList();
   state.entries = [];
   state.earlier = [];
@@ -213,6 +216,7 @@ function openSession(id) {
 function closeSession() {
   state.openId = null;
   state.liveConversation = null;
+  state.resyncing = false;
   state.reopening = false;
   draft = null;
   connection.send({ type: "closeSession" });
@@ -238,6 +242,7 @@ function wipe({ keepDraft = false } = {}) {
   state.answered.clear();
   state.ghosts.clear();
   state.liveConversation = null;
+  state.resyncing = false;
   state.entries = [];
   state.earlier = [];
   state.moreEarlier = false;
@@ -1020,14 +1025,19 @@ function onMessage(m) {
       settleGhosts(m.sessionId, m.entries);
       if (m.sessionId !== state.openId) break;
       state.liveConversation = m;
+      state.resyncing = false;
       noteConversation(m.entries, m.mtimeMs, m.lastResponseAtMs);
       takeLiveWindow(m.entries, m.hasEarlier);
       renderChat();
       break;
     case "conversationDelta": {
-      const full = state.openId && applyDelta(state.liveConversation, m);
+      if (!state.openId || m.sessionId !== state.openId) break;
+      const full = applyDelta(state.liveConversation, m);
       if (full) onMessage(full);
-      else if (state.openId) connection.send({ type: "openSession", sessionId: state.openId });
+      else if (!state.resyncing) {
+        state.resyncing = true;
+        connection.send({ type: "openSession", sessionId: state.openId });
+      }
       break;
     }
     case "earlier":
