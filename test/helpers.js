@@ -21,9 +21,28 @@ export const TEST_CODE = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA";
 /** The test PeerJS server's URL, as the app's link names it; `phoneLink` encodes it. */
 export const TEST_SERVER = "http://localhost:9123/";
 
-/** The link a desk's QR code would hold: the pairing server and any `stun` relay servers, then the code. */
-export const phoneLink = (id, code = TEST_CODE, { server = TEST_SERVER, stun = [] } = {}) =>
-  `/index.html#peer=${id}&server=${encodeURIComponent(server)}${stun.map(s => `&stun=${encodeURIComponent(s)}`).join("")}&k=${code}`;
+/** The link a desk's QR code would hold: the pairing server, any `stun` relay servers and any
+ *  `turn` relay (`{ urls, username, credential }`), then the code. */
+export const phoneLink = (id, code = TEST_CODE, { server = TEST_SERVER, stun = [], turn = null } = {}) =>
+  `/index.html#peer=${id}&server=${encodeURIComponent(server)}${stun.map(s => `&stun=${encodeURIComponent(s)}`).join("")}${turnParams(turn)}&k=${code}`;
+
+/** A TURN relay as the app's link names it: a `turn` for each URL, then `tu` and `tp`. */
+export const turnParams = turn => (turn
+  ? `${turn.urls.map(u => `&turn=${encodeURIComponent(u)}`).join("")}&tu=${encodeURIComponent(turn.username)}&tp=${encodeURIComponent(turn.credential)}`
+  : "");
+
+/** Keeps each page's RTCPeerConnections, and the settings the page made each with (`pcConfigs`),
+ *  so a test can read them or put one in the state a lost network leaves. */
+export async function recordPeerConnections(context) {
+  await context.addInitScript(() => {
+    const Real = window.RTCPeerConnection;
+    window.pcs = [];
+    window.pcConfigs = [];
+    window.RTCPeerConnection = class extends Real {
+      constructor(...args) { super(...args); window.pcs.push(this); window.pcConfigs.push(structuredClone(args[0] ?? {})); }
+    };
+  });
+}
 
 export async function openDesk(context, id, { stall = false } = {}) {
   const page = await context.newPage();

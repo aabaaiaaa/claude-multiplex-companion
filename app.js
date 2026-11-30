@@ -4,6 +4,7 @@ import { desktopTooOld, MIN_DESKTOP_VERSION } from "./desktop-version.js";
 import { formatText } from "./format.js";
 import { imagesAppError, imagesComposerChanged, imagesFeatures, imagesStatus, requestImage, setupImages, takeImageMessage } from "./images.js";
 import { setupScreenLock } from "./screen-lock-ui.js";
+import { relayPausedText } from "./turn.js";
 import { closeViewer } from "./viewer.js";
 import { BUILD_INFO } from "./version.js";
 
@@ -1225,8 +1226,8 @@ const connection = new Connection({
     }
   },
   onMessage,
-  onTrouble(cause) {
-    $(".trouble-text").textContent = TROUBLE[cause] ?? TROUBLE.default;
+  onTrouble(cause, pausedUntilMs) {
+    $(".trouble-text").textContent = relayPausedText(pausedUntilMs) ?? TROUBLE[cause] ?? TROUBLE.default;
     $(".trouble").hidden = false;
   },
   onEnded(reason) {
@@ -1265,7 +1266,7 @@ setTextSize(SIZES.includes(savedSize) ? savedSize : 1, false);
 /** How often to look for a newer deploy while the page is open. */
 const UPDATE_CHECK_MS = 5 * 60_000;
 /** Everything the page loads from its own site, fetched afresh before reloading. */
-const PAGE_FILES = ["index.html", "app.js", "auth.js", "connection.js", "desktop-features.js", "desktop-version.js", "format.js", "images.js", "screen-lock.js", "screen-lock-ui.js", "style.css", "version.js", "viewer.js"];
+const PAGE_FILES = ["index.html", "app.js", "auth.js", "connection.js", "desktop-features.js", "desktop-version.js", "format.js", "images.js", "screen-lock.js", "screen-lock-ui.js", "style.css", "turn.js", "version.js", "viewer.js"];
 
 /** The deployed version, read past the browser's cache; null if it can't be read. */
 async function deployedVersion() {

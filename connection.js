@@ -2,10 +2,11 @@
 
 import { negotiatedFingerprints, proof, sameProof } from "./auth.js";
 import { checkScreenLock, createScreenLock, uvChallenge } from "./screen-lock.js";
+import { applyTurnMessage, dayMonth, iceCandidateErrorText, readTurn, scrubTurn, turnIceServers, turnLogText, turnPausedUntil, validTurn } from "./turn.js";
 
 /** What this page shows beyond the base protocol, told to the app in `hello` so it sends only
  *  what the page can show (PROTOCOL.md). */
-export const PAGE_FEATURES = Object.freeze(["planCards", "mixedQuestions"]);
+export const PAGE_FEATURES = Object.freeze(["planCards", "mixedQuestions", "turn"]);
 
 export const PAIRING_KEY = "cmx-companion-pairing";
 export const CLIENT_KEY = "cmx-companion-client";
@@ -75,9 +76,11 @@ export function usableServer(raw) {
 const stunServers = list => (Array.isArray(list) ? list : []).filter(s => typeof s === "string" && /^stuns?:/i.test(s));
 
 /**
- * The pairing from the link's `#peer=…&server=…&stun=…&k=…` (`code`: the QR code's secret), else
- * the one this page remembers (`deviceKey`: the key the app gave it). The page has no servers of
- * its own: one without a usable pairing server, or with neither secret, counts as none.
+ * The pairing from the link's `#peer=…&server=…&stun=…&turn=…&tu=…&tp=…&k=…` (`code`: the QR
+ * code's secret), else the one this page remembers (`deviceKey`: the key the app gave it). `turn`
+ * is the TURN relay the app gave this phone, or null, and `turnPausedUntilMs` when the app paused
+ * it. The page has no servers of its own: one without a usable pairing server, or with neither
+ * secret, counts as none.
  */
 export function readPairing(hash) {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
@@ -85,13 +88,15 @@ export function readPairing(hash) {
   if (peer) {
     const server = usableServer(params.get("server"));
     const code = params.get("k");
-    return server && code ? { peer, server, stun: stunServers(params.getAll("stun")), code } : null;
+    return server && code ? { peer, server, stun: stunServers(params.getAll("stun")), turn: readTurn(params), turnPausedUntilMs: null, code } : null;
   }
   const saved = store(() => JSON.parse(localStorage.getItem(PAIRING_KEY) ?? "null"));
   const server = saved && usableServer(saved.server);
   if (server && typeof saved.peer === "string" && typeof saved.deviceKey === "string") {
     const credentialId = typeof saved.credentialId === "string" ? { credentialId: saved.credentialId } : {};
-    return { peer: saved.peer, server, stun: stunServers(saved.stun), deviceKey: saved.deviceKey, ...credentialId };
+    const turn = validTurn(saved.turn);
+    const turnPausedUntilMs = turn && Number.isFinite(saved.turnPausedUntilMs) ? saved.turnPausedUntilMs : null;
+    return { peer: saved.peer, server, stun: stunServers(saved.stun), turn, turnPausedUntilMs, deviceKey: saved.deviceKey, ...credentialId };
   }
   store(() => localStorage.removeItem(PAIRING_KEY));
   return null;
@@ -143,8 +148,10 @@ export function networkCause(local, remote, stunServers) {
   return phone && computer ? "both" : computer ? "computer" : phone ? "phone" : null;
 }
 
-/** Where PeerJS reaches the pairing server, and the STUN servers WebRTC uses, both from the link. */
-export function peerOptions(server, stun) {
+/** Where PeerJS reaches the pairing server, and the STUN servers and TURN relay WebRTC uses, all
+ *  from the link. The relay is left out while it's paused. Every route stays allowed, so a direct
+ *  one is used whenever it works and the relay only where it doesn't. */
+export function peerOptions(server, stun, turn = null, pausedUntilMs = null, now = Date.now()) {
   const url = new URL(server);
   const secure = url.protocol === "https:";
   return {
@@ -152,7 +159,7 @@ export function peerOptions(server, stun) {
     port: url.port ? Number(url.port) : secure ? 443 : 80,
     path: url.pathname || "/",
     secure,
-    config: { iceServers: stun.map(urls => ({ urls })) },
+    config: { iceServers: [...stun.map(urls => ({ urls })), ...turnIceServers(turn, pausedUntilMs, now)], iceTransportPolicy: "all" },
   };
 }
 
@@ -168,13 +175,15 @@ export function peerOptions(server, stun) {
  * "notConfirmed" (the person at the computer said this isn't their phone, or didn't answer),
  * "unverified" (whatever answered couldn't prove it's the app paired with), "disconnected",
  * "replaced" or "unavailable".
- * `onTrouble(cause)` runs when a direct connection didn't open in time; `cause` names the network
- * that stops one ("computer", "phone" or "both"), or is null when neither shows it.
+ * `onTrouble(cause, pausedUntilMs)` runs when a direct connection didn't open in time; `cause`
+ * names the network that stops one ("computer", "phone" or "both"), or is null when neither shows
+ * it, and `pausedUntilMs` is when the paused TURN relay comes back, or null when it isn't paused.
  */
 export class Connection {
   constructor({ onStatus, onMessage, onEnded, onTrouble = () => {}, onLog = () => {}, onRoute = () => {} }) {
     this.onStatus = onStatus;
-    this.log = onLog;
+    // Whatever echoes the relay's settings, its password stays out of Connection details.
+    this.log = text => onLog(scrubTurn(text, this.pairing?.turn));
     this.onRoute = onRoute;
     this.unavailable = 0;
     this.openTimer = null;
@@ -309,7 +318,8 @@ export class Connection {
     }
     if (typeof m.deviceKey === "string") {
       // The code is spent: from now on this phone proves itself with its own key.
-      this.pairing = { peer: this.pairing.peer, server: this.pairing.server, stun: this.pairing.stun, deviceKey: m.deviceKey };
+      const { peer, server, stun, turn, turnPausedUntilMs } = this.pairing;
+      this.pairing = { peer, server, stun, turn, turnPausedUntilMs, deviceKey: m.deviceKey };
       store(() => localStorage.setItem(PAIRING_KEY, JSON.stringify(this.pairing)));
     }
     clearTimeout(this.challengeTimer);
@@ -360,8 +370,9 @@ export class Connection {
   connect() {
     this.timer = null;
     this.dropPeer();
-    const options = peerOptions(this.pairing.server, this.pairing.stun);
-    this.log(`Connecting via the pairing server, ${options.config.iceServers.length} STUN servers`);
+    const { server, stun, turn, turnPausedUntilMs } = this.pairing;
+    const options = peerOptions(server, stun, turn, turnPausedUntilMs);
+    this.log(`Connecting via the pairing server, ${stun.length} STUN servers, ${this.turnText()}`);
     const peer = new Peer(crypto.randomUUID(), { ...options, debug: 2, logFunction: (...args) => this.log(`PeerJS: ${args.map(String).join(" ")}`) });
     this.peer = peer;
     peer.on("open", () => {
@@ -377,7 +388,7 @@ export class Connection {
       this.openTimer = setTimeout(() => {
         if (conn !== this.conn || conn.open) return;
         this.log(`No direct connection after ${CONNECT_TIMEOUT_MS / 1000}s`);
-        this.onTrouble(this.networkCause(conn));
+        this.onTrouble(this.networkCause(conn), this.turnPausedUntil());
         // Once ICE has given up, the candidates were already reported.
         if (ICE_GAVE_UP.includes(conn.peerConnection?.iceConnectionState)) this.scheduleRetry();
         else this.reportCandidates(conn).finally(() => this.scheduleRetry());
@@ -433,6 +444,7 @@ export class Connection {
           return;
         }
         if (m.type === "goodbye") this.end(this.leaving || (m.reason === "replaced" ? "replaced" : "disconnected"));
+        else if (m.type === "turn") this.takeTurn(m);
         else this.onMessage(m);
       });
       conn.on("close", () => { if (conn === this.conn) { this.log("Direct connection: closed"); this.scheduleRetry(); } });
@@ -451,11 +463,39 @@ export class Connection {
     });
   }
 
+  /** The relay the app gave this phone, for Connection details, and whether it's paused. */
+  turnText() {
+    const paused = this.turnPausedUntil();
+    return `${turnLogText(this.pairing?.turn ?? null)}${paused === null ? "" : `, paused until ${dayMonth(paused)}`}`;
+  }
+
+  /** When the paused relay comes back, or null when it isn't paused. */
+  turnPausedUntil() {
+    return turnPausedUntil(this.pairing?.turn ?? null, this.pairing?.turnPausedUntilMs ?? null, Date.now());
+  }
+
+  /** The app's newer relay settings, kept for the next connection: this one's route is chosen. */
+  takeTurn(m) {
+    const before = this.pairing;
+    this.pairing = applyTurnMessage(before, m);
+    if (this.pairing === before) return;
+    if (this.pairing.deviceKey) store(() => localStorage.setItem(PAIRING_KEY, JSON.stringify(this.pairing)));
+    this.log(`Relay from the app: ${this.turnText()}`);
+  }
+
   /** Logs how WebRTC gets on: address gathering and the connection's state, and the
    *  candidates the moment ICE gives up, while its pairs are still in the stats. */
   watchIce(conn) {
     const pc = conn.peerConnection;
     if (!pc) return;
+    // Browsers repeat an error for each network interface; once each is enough to diagnose it.
+    const iceErrors = new Set();
+    pc.addEventListener("icecandidateerror", e => {
+      const text = iceCandidateErrorText(e);
+      if (iceErrors.has(text)) return;
+      iceErrors.add(text);
+      this.log(text);
+    });
     conn.candidates = { local: [], remote: [] };
     let reported = false;
     /** The route last logged, so only a change is logged again. */

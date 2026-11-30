@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { deskId, deskReceived, openDesk, openPhone, PEERJS_URL, phoneLink, routePeerjs, TEST_CODE, TEST_SERVER, watchCsp, cspViolations } from "./helpers.js";
+import { deskId, deskReceived, openDesk, openPhone, PEERJS_URL, phoneLink, recordPeerConnections, routePeerjs, TEST_CODE, TEST_SERVER, watchCsp, cspViolations } from "./helpers.js";
 
 test.beforeEach(async ({ context }) => {
   await routePeerjs(context);
@@ -17,8 +17,8 @@ test("connects to the desktop and says hello", async ({ context }) => {
   const hello = (await deskReceived(desk)).find(m => m.type === "hello");
   expect(hello).toMatchObject({ v: 1, type: "hello" });
   expect(typeof hello.clientId).toBe("string");
-  // What it shows beyond the base protocol, so the app sends it plan cards and mixed forms.
-  expect(hello.features).toEqual(["planCards", "mixedQuestions"]);
+  // What it shows beyond the base protocol, so the app sends it plan cards, mixed forms and TURN updates.
+  expect(hello.features).toEqual(["planCards", "mixedQuestions", "turn"]);
 });
 
 test("waits for the computer to confirm a new pairing, showing its code, then says hello", async ({ context }) => {
@@ -62,17 +62,6 @@ test("a reconnect after the pairing was confirmed isn't asked again", async ({ c
   const challenges = (await deskReceived(desk)).filter(m => m.type === "hello");
   expect(challenges, "it said hello on each connection").toHaveLength(2);
 });
-
-/** Keeps each page's RTCPeerConnections, so a test can put one in the state a lost network leaves. */
-async function recordPeerConnections(context) {
-  await context.addInitScript(() => {
-    const Real = window.RTCPeerConnection;
-    window.pcs = [];
-    window.RTCPeerConnection = class extends Real {
-      constructor(...args) { super(...args); window.pcs.push(this); }
-    };
-  });
-}
 
 /** Sets the phone's newest connection's ICE state, as the browser would, and says so. */
 const setIce = (phone, iceState) => phone.evaluate(s => {
@@ -291,6 +280,28 @@ test("uses the pairing server and STUN servers the link names, and keeps them fo
   await expect(phone.locator(".status")).toHaveText("Connected");
   await expect.poll(() => desk.evaluate(() => window.desk.connections)).toBe(2);
   expect(await relays()).toEqual(stun);
+});
+
+test("a link without TURN gives the STUN-only settings, and says every route may be used", async ({ page }) => {
+  await page.goto("/index.html");
+  const stun = ["stun:stun.example.com:3478", "stuns:stun2.example.com:5349"];
+  const hash = phoneLink("desk-x", TEST_CODE, { stun }).replace(/^[^#]*/, "");
+  const result = await page.evaluate(async ([hash, server, stun]) => {
+    const { peerOptions, readPairing } = await import("/connection.js");
+    const pairing = readPairing(hash);
+    return {
+      pairing,
+      fromLink: peerOptions(pairing.server, pairing.stun, pairing.turn, pairing.turnPausedUntilMs),
+      twoArgs: peerOptions(server, stun),
+    };
+  }, [hash, TEST_SERVER, stun]);
+  expect(result.pairing).toMatchObject({ turn: null, turnPausedUntilMs: null });
+  const expected = {
+    host: "localhost", port: 9123, path: "/", secure: false,
+    config: { iceServers: stun.map(urls => ({ urls })), iceTransportPolicy: "all" },
+  };
+  expect(result.fromLink).toEqual(expected);
+  expect(result.twoArgs).toEqual(expected);
 });
 
 test("isn't paired by a link without a pairing server it can use", async ({ context }) => {
