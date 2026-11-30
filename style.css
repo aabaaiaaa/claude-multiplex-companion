@@ -284,6 +284,10 @@ fieldset { border: 0; margin: 0 0 10px; padding: 0; }
   text-align: center; pointer-events: none;
 }
 .viewer-message > * { pointer-events: auto; }
+/* Over a picture, the status and button sit at the bottom on a panel, clear of the image. */
+.viewer-stage:has(img:not([hidden])) .viewer-message { justify-content: flex-end; }
+.viewer-stage:has(img:not([hidden])) .viewer-status,
+.viewer-stage:has(img:not([hidden])) .viewer-actions { background: var(--panel); padding: 4px 10px; border-radius: 6px; }
 .viewer-status { margin: 0; color: var(--muted); }
 .viewer-actions { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .viewer-actions button {

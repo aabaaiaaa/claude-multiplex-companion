@@ -293,3 +293,14 @@ export function formatText(text, { images = false, plainPaths = false } = {}) {
     return pre;
   }, (t, at) => blocks(t, images ? hidden.slice(lineAt(at)) : null, found));
 }
+
+/** A byte count as megabytes (10^6 bytes): one decimal below 10 MB, whole from there, then GB.
+ *  The unit is picked after rounding, so 999.6 MB reads 1.0 GB and 9.96 MB reads 10 MB. */
+export function formatMB(bytes) {
+  const mb = bytes / 1e6;
+  const tenths = Math.round(mb * 10) / 10;
+  if (tenths < 10) return `${tenths.toFixed(1)} MB`;
+  const whole = Math.round(mb);
+  if (whole < 1000) return `${whole} MB`;
+  return `${(Math.round(mb / 100) / 10).toFixed(1)} GB`;
+}

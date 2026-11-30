@@ -24,6 +24,8 @@ let ownEntry = false;
 /** Steps back the viewer has asked for that haven't landed yet. */
 let pendingBacks = 0;
 let savedScroll = null;
+/** Counts openings and closings, so a decode that outlives its image is dropped. */
+let generation = 0;
 
 // The image's transform: a stage point p is drawn at t + p * scale.
 let scale = 1, tx = 0, ty = 0;
@@ -91,7 +93,8 @@ function beginGesture() {
 }
 
 stage.addEventListener("pointerdown", e => {
-  if (img.hidden) return;
+  // A button over the image gets its own press, not a gesture's capture.
+  if (img.hidden || e.target.closest("button")) return;
   e.preventDefault();
   try { stage.setPointerCapture(e.pointerId); } catch { /* a synthetic or already-gone pointer */ }
   pointers.set(e.pointerId, local(e));
@@ -167,6 +170,7 @@ function clearImage() {
 
 /** Opens the viewer for the image called `title`, showing that it's loading. */
 export function openViewer(title) {
+  generation++;
   dialog.querySelector(".viewer-title").textContent = title;
   clearImage();
   actions.replaceChildren();
@@ -187,7 +191,41 @@ export function openViewer(title) {
 /** Shows how much of the image has arrived, `fraction` from 0 to 1. */
 export function viewerProgress(fraction) {
   if (!dialog.open) return;
+  actions.replaceChildren();
+  actions.hidden = true;
   setStatus(`Loading… ${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`);
+}
+
+/** Shows `text` over the image on screen, with an optional button; the image stays. */
+export function viewerNotice(text, action) {
+  if (!dialog.open) return;
+  setStatus(text);
+  setAction(action);
+}
+
+/** Puts a button over the image on screen, with nothing else said. */
+export function viewerAction(label, onPress) {
+  if (!dialog.open) return;
+  status.hidden = true;
+  setAction({ label, onPress });
+}
+
+/** Shows `blob` in place of the image on screen once it decodes; if it doesn't, `onError` runs
+ *  and the image on screen stays. */
+export function viewerReplace(blob, onError) {
+  if (!dialog.open) return;
+  const at = generation;
+  const probe = new Image();
+  const next = URL.createObjectURL(blob);
+  probe.onload = () => {
+    URL.revokeObjectURL(next);
+    if (at === generation && dialog.open) viewerShow(blob, onError);
+  };
+  probe.onerror = () => {
+    URL.revokeObjectURL(next);
+    if (at === generation && dialog.open) onError?.();
+  };
+  probe.src = next;
 }
 
 /** Shows the image, fitted to the screen; `onError` runs if the bytes don't decode as one. */
@@ -208,6 +246,10 @@ export function viewerError(text, action) {
   if (!dialog.open) return;
   clearImage();
   setStatus(text);
+  setAction(action);
+}
+
+function setAction(action) {
   actions.replaceChildren();
   actions.hidden = !action;
   if (!action) return;
@@ -234,6 +276,7 @@ export function onViewerClose(cb) {
 
 function hide() {
   if (!dialog.open) return;
+  generation++;
   dialog.close();
   clearImage();
   // The title is a file name from the app: none of it stays once closed.

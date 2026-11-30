@@ -793,3 +793,164 @@ test("bytes that don't decode as an image offer Try again", async ({ context }) 
   await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
   expect(await requests(desk)).toHaveLength(2);
 });
+
+// A phone-sized image with a Full size option.
+
+/**
+ * What the desk finds for `ref`: a small WebP whose header carries `original` (its size says
+ * what the button offers), and under `full` a larger PNG, `fullSize` bytes when given, with
+ * `fullExtra` as for `giveImage`. Returns the SHA-256 of each.
+ */
+const giveReduced = (desk, ref, { originalSize = 3_400_000, fullSize, fullExtra = {} } = {}) => desk.evaluate(async ([ref, originalSize, fullSize, fullExtra]) => {
+  const draw = async (w, h, color, type) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const g = canvas.getContext("2d");
+    g.fillStyle = color; g.fillRect(0, 0, w, h);
+    return new Uint8Array(await (await new Promise(done => canvas.toBlob(done, type))).arrayBuffer());
+  };
+  const reduced = await draw(40, 30, "#3a6", "image/webp");
+  let full = await draw(80, 60, "#a36", "image/png");
+  if (fullSize) {
+    const png = full;
+    full = new Uint8Array(fullSize);
+    for (let at = 0; at < fullSize; at += 65536) crypto.getRandomValues(full.subarray(at, at + 65536));
+    full.set(png);
+  }
+  const sha = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
+  window.desk.images[ref] = {
+    type: "image/webp", bytes: reduced, original: { size: originalSize, width: 4000, height: 3000 },
+    full: { type: "image/png", bytes: full, ...fullExtra },
+  };
+  return { reduced: await sha(reduced), full: await sha(full) };
+}, [ref, originalSize, fullSize, fullExtra]);
+
+test("formatMB picks the unit after rounding", async ({ page }) => {
+  await page.goto("/index.html");
+  const labels = await page.evaluate(async sizes => {
+    const { formatMB } = await import("/format.js");
+    return sizes.map(formatMB);
+  }, [3_400_000, 500_000, 9_949_999, 9_960_000, 10_000_000, 124_000_000, 999_400_000, 999_600_000, 1_000_000_000, 1_240_000_000]);
+  expect(labels).toEqual(["3.4 MB", "0.5 MB", "9.9 MB", "10 MB", "10 MB", "124 MB", "999 MB", "1.0 GB", "1.0 GB", "1.2 GB"]);
+});
+
+test("a reduced image offers Full size, and swaps the original in once it has all arrived", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"]);
+  const hashes = await giveReduced(desk, "shots/after.png", { fullSize: 300_000, fullExtra: { stopAfter: 3 } });
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  expect(await shownHash(phone)).toBe(hashes.reduced);
+  await expect(viewerButton(phone)).toHaveText("Full size, 3.4 MB");
+  await viewerButton(phone).click();
+  await expect.poll(async () => (await requests(desk)).length).toBe(2);
+  const [first, second] = await requests(desk);
+  expect(first.full).toBeUndefined();
+  expect(second).toEqual({ v: 1, type: "openImage", id: expect.any(String), sessionId: "session-1", turn: 7, ref: "shots/after.png", full: true });
+  expect(second.id).not.toBe(first.id);
+  // The reduced image stays, with the progress over it, and there's nothing to press meanwhile.
+  await expect(viewerStatus(phone)).toHaveText("Loading… 66%");
+  await expect(viewerButton(phone)).toHaveCount(0);
+  expect(await shownHash(phone)).toBe(hashes.reduced);
+  await desk.evaluate(id => window.desk.release(id), second.id);
+  await expect(viewerStatus(phone)).toBeHidden();
+  await expect.poll(() => shownHash(phone)).toBe(hashes.full);
+  // The original has no larger one to offer.
+  await expect(viewerButton(phone)).toHaveCount(0);
+  expect(await desk.evaluate(() => window.desk.cancelled)).toEqual([]);
+});
+
+test("an image with no original shows no Full size button", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"]);
+  const hash = await giveImage(desk, "shots/after.png");
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  expect(await shownHash(phone)).toBe(hash);
+  await expect(viewerButton(phone)).toHaveCount(0);
+  await expect(phone.locator(".image-viewer .viewer-actions")).toBeHidden();
+});
+
+test("a failed full fetch keeps the reduced image, says so, and Try again asks again", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"]);
+  const hashes = await giveReduced(desk, "shots/after.png", { fullSize: 200_000, fullExtra: { skip: 1 } });
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  await viewerButton(phone).click();
+  await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
+  await expect(viewerButton(phone)).toHaveText("Try again");
+  expect(await shownHash(phone)).toBe(hashes.reduced);
+  await desk.evaluate(() => { delete window.desk.images["shots/after.png"].full.skip; });
+  await viewerButton(phone).click();
+  await expect.poll(() => shownHash(phone)).toBe(hashes.full);
+  const sent = await requests(desk);
+  expect(sent.map(m => m.full)).toEqual([undefined, true, true]);
+  expect(sent[2]).toEqual({ ...sent[1], id: expect.any(String) });
+  expect(sent[2].id).not.toBe(sent[1].id);
+});
+
+test("an app error for the full image keeps the reduced one on screen", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"]);
+  const hashes = await giveReduced(desk, "shots/after.png", { fullExtra: { error: "too-large" } });
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  await viewerButton(phone).click();
+  await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
+  await expect(viewerButton(phone)).toHaveText("Try again");
+  expect(await shownHash(phone)).toBe(hashes.reduced);
+});
+
+test("bytes that don't decode keep the reduced image and offer Try again", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"]);
+  const hashes = await giveReduced(desk, "shots/after.png");
+  await desk.evaluate(() => { window.desk.images["shots/after.png"].full.bytes = new Uint8Array(1000).fill(7); });
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  await viewerButton(phone).click();
+  await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
+  await expect(viewerButton(phone)).toHaveText("Try again");
+  expect(await shownHash(phone)).toBe(hashes.reduced);
+});
+
+test("a full fetch that hears nothing for 20 seconds keeps the reduced image and offers Try again", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"], { clock: true });
+  const hashes = await giveReduced(desk, "shots/after.png", { fullSize: 300_000, fullExtra: { stopAfter: 1 } });
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  await viewerButton(phone).click();
+  await expect(viewerStatus(phone)).toHaveText("Loading… 22%");
+  const [, full] = await requests(desk);
+  await phone.clock.fastForward(21_000);
+  await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
+  await expect(viewerButton(phone)).toHaveText("Try again");
+  expect(await shownHash(phone)).toBe(hashes.reduced);
+  await expect.poll(() => desk.evaluate(() => window.desk.cancelled)).toEqual([full.id]);
+});
+
+test("closing the viewer while the full image loads cancels that request", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"]);
+  await giveReduced(desk, "shots/after.png", { fullSize: 300_000, fullExtra: { stopAfter: 1 } });
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  await viewerButton(phone).click();
+  await expect(viewerStatus(phone)).toHaveText("Loading… 22%");
+  await phone.locator(".viewer-close").click();
+  await expect(phone.locator(".image-viewer")).toBeHidden();
+  await expect.poll(async () => (await requests(desk)).length).toBe(2);
+  const [, full] = await requests(desk);
+  await expect.poll(() => desk.evaluate(() => window.desk.cancelled)).toEqual([full.id]);
+  await desk.evaluate(id => window.desk.release(id), full.id);
+  await syncPoint(desk, phone);
+  await expect(phone.locator(".image-viewer")).toBeHidden();
+});
+
+test("the Full size button stays inside a phone-width screen over the reduced image", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imagePreview"]);
+  await phone.setViewportSize({ width: 320, height: 568 });
+  await giveReduced(desk, "shots/after.png", { originalSize: 1_240_000_000 });
+  await show(desk, "Check", TEXT);
+  await AFTER(phone).click();
+  await expect(viewerButton(phone)).toHaveText("Full size, 1.2 GB");
+  const box = await viewerButton(phone).boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect(box.y + box.height).toBeLessThanOrEqual(568);
+});

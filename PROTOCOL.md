@@ -94,7 +94,7 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 | `resumeSession` | `sessionId`: starts a session whose row has `canResume` |
 | `restartSession` | `sessionId`: starts the claude of a session whose row has `certError` again, in the same row. Only with `certRestart` |
 | `answer` | `sessionId`, `cardId`, `choice`: `{kind:"option",index}`, `{kind:"options",indices}` (multi-select, or one index per question), `{kind:"picks",picks}` (one list for each question, for several questions where one is ticked; only to an app with `mixedQuestions`), `{kind:"text",text}` or `{kind:"reject"}` |
-| `openImage` | `id`, a fresh random id for this request, `sessionId`, `turn`: the turn number the reference is in, `ref`: the reference as Claude wrote it. Only with the `images` capability. Any request still in flight is cancelled first |
+| `openImage` | `id`, a fresh random id for this request, `sessionId`, `turn`: the turn number the reference is in, `ref`: the reference as Claude wrote it. Only with the `images` capability. `full: true` (only with `imagePreview`): the original of an image the app sent reduced, for the same `sessionId`, `turn` and `ref`. Any request still in flight is cancelled first |
 | `cancelImage` | `id`: stop sending that image; sent when the viewer closes while it loads, or before a newer `openImage` |
 
 ## App → page
@@ -115,7 +115,7 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 | `error` | `message` |
 | `goodbye` | `reason`: `"disconnected"` (ended in the app), `"replaced"` (this phone connected to the app again, from another tab or browser) or `"refused"` (the pairing check failed) |
 | `usage` | `usage`: `{percent, dailyUsd, level}`, today's spend as a percentage of today's budget share, and that share in USD; `level` is `"ok"`, `"warn"` or `"alert"`. `null` when the app has no budget set |
-| `image` | `id`, `sessionId`, `ref`, then either `mime`, `size` (bytes) and `pieces` (how many `imagePiece`s follow), or `error`: `"not-found"`, `"ambiguous"` (more than one file matches a name), `"not-image"`, `"too-large"` or `"refused"` |
+| `image` | `id`, `sessionId`, `ref`, then either `mime`, `size` (bytes), `pieces` (how many `imagePiece`s follow) and, only on a reduced image (`mime` is `image/webp`, sent to a page that says `imagePreview`), `original`: `{size, width, height}` of the full image, or `error`: `"not-found"`, `"ambiguous"` (more than one file matches a name), `"not-image"`, `"too-large"` or `"refused"` |
 | `imagePiece` | `id`, `index` (from 0), `data`: up to 64 KB of the file, binary (an ArrayBuffer or typed array, as PeerJS hands it over) |
 | `imageDone` | `id`: every piece is sent; a page missing any of them shows the image couldn't be loaded |
 
@@ -162,6 +162,7 @@ and ignores names it doesn't know:
 | `plainPaths` | counts plain full paths as image references too; only with `images` | 0.27.0, alongside `images` |
 | `certRestart` | offers Restart session for a running session whose row has `certError`, and sends `restartSession` | 0.29.0, always |
 | `mixedQuestions` | answers several questions where one is ticked, sending `picks`; without it, such a card says to answer in the app | 0.29.0, always |
+| `imagePreview` | shows an image the app sent reduced, with a Full size button that sends `openImage` with `full: true`; the app sends a reduced image only to a page that says `imagePreview`, and names it only while `images` is on | not yet |
 | `compressed` | sends its own large messages as `z`; the app sends them the same way to a page that says `compressed` | not yet |
 
 The screen lock comes before `welcome`, so it's said in `challenge` instead: `enrolUV` and
@@ -176,6 +177,7 @@ The other way, the page names what it shows in `hello`'s `features`, so a newer 
 | `planCards` | sends a `plan` card for Claude's plan prompt | 0.27.0 |
 | `mixedQuestions` | sends a card for several questions where one is ticked, and types its `picks` | 0.29.0 |
 | `compressed` | sends large messages as `z` (see *Compression*) | not yet |
+| `imagePreview` | sends an image reduced, with `original` in its header, and the original on `openImage` with `full: true` | not yet |
 
 A page change that needs new app behaviour adds a name here, with the app change that sends it,
 and goes live whenever it's ready: apps that don't send the name carry on as before.

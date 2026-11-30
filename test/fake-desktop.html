@@ -131,6 +131,8 @@
      * What `openImage` finds, by reference: `{ type, bytes }` (a Uint8Array) or `{ error }`; a
      * reference that isn't here gets no answer. `stopAfter: n` sends only the first n pieces,
      * holding the rest and `imageDone` for `release`; `skip: i` leaves piece i out.
+     * `original` marks a reduced image, as the `image` header says; `full` is what `openImage`
+     * with `full: true` finds, shaped the same.
      */
     images: {},
     /** The ids the phone sent `cancelImage` for. */
@@ -159,7 +161,7 @@
   const PIECE_BYTES = 64 * 1024;
 
   function answerImage(m) {
-    const found = desk.images[m.ref];
+    const found = m.full ? desk.images[m.ref]?.full : desk.images[m.ref];
     if (!found) return;
     const reply = { type: "image", id: m.id, sessionId: m.sessionId, ref: m.ref };
     if (found.error) {
@@ -167,7 +169,7 @@
       return;
     }
     const pieces = Math.ceil(found.bytes.length / PIECE_BYTES);
-    desk.send({ ...reply, mime: found.type, size: found.bytes.length, pieces });
+    desk.send({ ...reply, mime: found.type, size: found.bytes.length, pieces, ...(found.original && { original: found.original }) });
     const rest = [];
     for (let index = 0; index < pieces; index++) {
       if (index === found.skip) continue;
