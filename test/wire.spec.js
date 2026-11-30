@@ -114,6 +114,7 @@ test.describe("wire.js", () => {
     const result = await page.evaluate(async big => {
       const got = [];
       const wire = m.createWire(() => {}, x => got.push(x.text));
+      wire.allowCompressed(true);
       const z = async text => ({ v: 1, type: "z", data: await m.gzipJson({ v: 1, type: "conversation", text }) });
       const first = await z(big);
       // As PeerJS may hand it over: a plain ArrayBuffer rather than a Uint8Array.
@@ -139,6 +140,7 @@ test.describe("wire.js", () => {
       const got = [];
       const logs = [];
       const wire = m.createWire(() => {}, x => got.push(x.text), t => logs.push(t));
+      wire.allowCompressed(true);
       wire.receive({ v: 1, type: "z", data: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) });
       wire.receive({ v: 1, type: "z", data: "not bytes" });
       wire.receive({ v: 1, type: "z", data: await m.gzipJson({ v: 1, type: "z", data: new Uint8Array(0) }) });
@@ -148,6 +150,53 @@ test.describe("wire.js", () => {
     });
     expect(result.got).toEqual(["after"]);
     expect(result.logs).toEqual(Array(3).fill("Couldn't read a compressed message"));
+  });
+
+  test("drops a compressed message that comes before the app allowed it, without unpacking it", async ({ page }) => {
+    const result = await page.evaluate(async big => {
+      const got = [];
+      const logs = [];
+      const unpacked = [];
+      const wire = m.createWire(() => {}, x => got.push(x.text), t => logs.push(t));
+      const real = globalThis.DecompressionStream;
+      globalThis.DecompressionStream = class extends real { constructor(f) { super(f); unpacked.push(f); } };
+      const z = { v: 1, type: "z", data: await m.gzipJson({ v: 1, type: "conversation", text: big }) };
+      wire.receive(z);
+      wire.receive({ v: 1, type: "prompt", text: "plain" });
+      await new Promise(r => setTimeout(r, 200));
+      const before = unpacked.length;
+      wire.allowCompressed(true);
+      wire.receive(z);
+      await new Promise(r => setTimeout(r, 200));
+      globalThis.DecompressionStream = real;
+      return { got: got.map(t => (t === big ? "z" : t)), logs, before, after: unpacked.length };
+    }, BIG);
+    expect(result.before).toBe(0);
+    expect(result.got).toEqual(["plain", "z"]);
+    expect(result.logs).toEqual(["Couldn't read a compressed message"]);
+    expect(result.after).toBe(1);
+  });
+
+  test("drops a compressed message that unpacks past the limit, and goes on", async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const got = [];
+      const logs = [];
+      const limit = 64 * 1024;
+      const wire = m.createWire(() => {}, x => got.push(x.text.length), t => logs.push(t), limit);
+      wire.allowCompressed(true);
+      const sized = n => ({ v: 1, type: "conversation", text: "x".repeat(n - JSON.stringify({ v: 1, type: "conversation", text: "" }).length) });
+      wire.receive({ v: 1, type: "z", data: await m.gzipJson(sized(limit + 1)) });
+      wire.receive({ v: 1, type: "z", data: await m.gzipJson(sized(limit)) });
+      wire.receive({ v: 1, type: "prompt", text: "after" });
+      await new Promise(r => setTimeout(r, 300));
+      let threw = null;
+      try { await m.gunzipJson(await m.gzipJson(sized(limit + 1)), limit); } catch (e) { threw = e.name; }
+      return { got, logs, max: m.MAX_UNPACKED_BYTES, threw, limit };
+    });
+    expect(result.max).toBe(64 * 1024 * 1024);
+    expect(result.threw).toBe("RangeError");
+    expect(result.got).toEqual([result.limit - JSON.stringify({ v: 1, type: "conversation", text: "" }).length, 5]);
+    expect(result.logs).toEqual(["Couldn't read a compressed message"]);
   });
 });
 

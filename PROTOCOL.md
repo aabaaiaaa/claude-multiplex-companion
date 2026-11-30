@@ -205,6 +205,7 @@ once its JSON is 1024 characters or more; shorter ones, and `challenge`, `auth`,
 always go plain. Each end compresses only after the other named `compressed` in `features`: the
 page in `hello`, the app in `welcome`, so each connection starts plain. A receiver handles messages in the order they arrived, a
 plain one after any compressed one before it. One it cannot unpack is dropped.
+The page also drops a `z` that comes before a `welcome` naming `compressed`, or that unpacks to more than 64 MiB.
 
 ## Conversation deltas
 
