@@ -1266,7 +1266,7 @@ setTextSize(SIZES.includes(savedSize) ? savedSize : 1, false);
 /** How often to look for a newer deploy while the page is open. */
 const UPDATE_CHECK_MS = 5 * 60_000;
 /** Everything the page loads from its own site, fetched afresh before reloading. */
-const PAGE_FILES = ["index.html", "app.js", "auth.js", "connection.js", "desktop-features.js", "desktop-version.js", "format.js", "images.js", "screen-lock.js", "screen-lock-ui.js", "style.css", "turn.js", "version.js", "viewer.js"];
+const PAGE_FILES = ["index.html", "app.js", "auth.js", "connection.js", "desktop-features.js", "desktop-version.js", "format.js", "images.js", "screen-lock.js", "screen-lock-ui.js", "style.css", "turn.js", "version.js", "viewer.js", "wire.js"];
 
 /** The deployed version, read past the browser's cache; null if it can't be read. */
 async function deployedVersion() {

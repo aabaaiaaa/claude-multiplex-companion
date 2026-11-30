@@ -3,10 +3,11 @@
 import { negotiatedFingerprints, proof, sameProof } from "./auth.js";
 import { checkScreenLock, createScreenLock, uvChallenge } from "./screen-lock.js";
 import { applyTurnMessage, dayMonth, iceCandidateErrorText, readTurn, scrubTurn, turnIceServers, turnLogText, turnPausedUntil, validTurn } from "./turn.js";
+import { createWire } from "./wire.js";
 
 /** What this page shows beyond the base protocol, told to the app in `hello` so it sends only
  *  what the page can show (PROTOCOL.md). */
-export const PAGE_FEATURES = Object.freeze(["planCards", "mixedQuestions", "turn"]);
+export const PAGE_FEATURES = Object.freeze(["planCards", "mixedQuestions", "turn", "compressed"]);
 
 export const PAIRING_KEY = "cmx-companion-pairing";
 export const CLIENT_KEY = "cmx-companion-client";
@@ -406,7 +407,8 @@ export class Connection {
           this.scheduleRetry();
         }, CHALLENGE_WAIT_MS);
       });
-      conn.on("data", m => {
+      // Each connection starts plain; its welcome says whether the app takes compressed messages.
+      conn.wire = createWire(m => { if (conn.open) conn.send(m); }, m => {
         if (conn !== this.conn || !m || m.v !== 1) return;
         if (m.type === "goodbye" && m.reason === "refused") {
           this.log(conn.confirming ? "Pairing: not confirmed at the computer" : "Pairing check: refused by the app");
@@ -443,10 +445,12 @@ export class Connection {
           }
           return;
         }
+        if (m.type === "welcome") conn.wire.allowCompressed(Array.isArray(m.features) && m.features.includes("compressed"));
         if (m.type === "goodbye") this.end(this.leaving || (m.reason === "replaced" ? "replaced" : "disconnected"));
         else if (m.type === "turn") this.takeTurn(m);
         else this.onMessage(m);
-      });
+      }, text => this.log(text));
+      conn.on("data", raw => conn.wire.receive(raw));
       conn.on("close", () => { if (conn === this.conn) { this.log("Direct connection: closed"); this.scheduleRetry(); } });
       conn.on("error", err => { if (conn === this.conn) { this.log(`Direct connection error: ${err?.type ?? err}`); this.scheduleRetry(); } });
     });
@@ -630,7 +634,7 @@ export class Connection {
   /** Whether the message went: false while not connected. */
   send(message) {
     if (!this.conn?.open) return false;
-    this.conn.send({ v: 1, ...message });
+    this.conn.wire.send({ v: 1, ...message });
     return true;
   }
 

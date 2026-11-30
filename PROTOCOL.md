@@ -162,6 +162,7 @@ and ignores names it doesn't know:
 | `plainPaths` | counts plain full paths as image references too; only with `images` | 0.27.0, alongside `images` |
 | `certRestart` | offers Restart session for a running session whose row has `certError`, and sends `restartSession` | 0.29.0, always |
 | `mixedQuestions` | answers several questions where one is ticked, sending `picks`; without it, such a card says to answer in the app | 0.29.0, always |
+| `compressed` | sends its own large messages as `z`; the app sends them the same way to a page that says `compressed` | not yet |
 
 The screen lock comes before `welcome`, so it's said in `challenge` instead: `enrolUV` and
 `requireUV` (see *Screen lock*), first sent by 0.27.0, while the app's screen
@@ -174,9 +175,20 @@ The other way, the page names what it shows in `hello`'s `features`, so a newer 
 |---|---|---|
 | `planCards` | sends a `plan` card for Claude's plan prompt | 0.27.0 |
 | `mixedQuestions` | sends a card for several questions where one is ticked, and types its `picks` | 0.29.0 |
+| `compressed` | sends large messages as `z` (see *Compression*) | not yet |
 
 A page change that needs new app behaviour adds a name here, with the app change that sends it,
 and goes live whenever it's ready: apps that don't send the name carry on as before.
+
+## Compression
+
+Either end may send `{ v: 1, type: "z", data }` in place of a large message: `data` is the bytes
+(a `Uint8Array`) of the gzip of the UTF-8 JSON of the message it stands for. A message is worth it
+once its JSON is 1024 characters or more; shorter ones, and `challenge`, `auth`, `authed`, `enrol`,
+`enrolled`, `confirmCode`, `pairingConfirmed`, `hello`, `welcome`, `goodbye` and `imagePiece`,
+always go plain. Each end compresses only after the other named `compressed` in `features`: the
+page in `hello`, the app in `welcome`. A receiver handles messages in the order they arrived, a
+plain one after any compressed one before it. One it cannot unpack is dropped.
 
 ## Pairing link
 
