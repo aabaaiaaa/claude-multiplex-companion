@@ -33,6 +33,16 @@ test.describe("wire.js", () => {
     expect(result.fromBuffer).toEqual(result.back);
   });
 
+  test("reads the shared fixture's z example", async ({ page }) => {
+    const result = await page.evaluate(async () => {
+      const { message, data } = (await (await fetch("/test/fixtures/messages.json")).json()).zVector;
+      const bytes = Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
+      return { message, size: JSON.stringify(message).length, back: await m.gunzipJson(bytes) };
+    });
+    expect(result.size).toBeGreaterThanOrEqual(1024);
+    expect(result.back).toEqual(result.message);
+  });
+
   test("compresses only large messages, and only once the app allows it", async ({ page }) => {
     const sent = await page.evaluate(async big => {
       const out = [];

@@ -11,7 +11,8 @@ straight to the app. From the page you can:
 - start a session that isn't running;
 - restart a session whose last turn failed with a certificate error, which a new process clears
   when the computer's certificates changed after it started;
-- tap an image Claude names to open it, when the app's image sharing setting is on.
+- tap an image Claude names to open it, when the app's image sharing setting is on. A big one
+  shows phone-sized first, with a Full size button for the original.
 
 The top bar shows today's spend as a share of today's budget. Arrows above the prompt box jump
 to the start of Claude's last response and to the end of the chat.
@@ -50,6 +51,12 @@ the PeerJS server that introduces them can't pose as either.
   - **A network that gives a new public port for each server it reaches,** common on work
     networks and VPNs. With two or more STUN servers, the page spots this on either side, and
     after a stalled attempt it says which side's network to change.
+  - **A network that blocks direct connections altogether.** When the app's pairing link carries
+    a relay (TURN) for phones, the page uses it to connect through the relay. Nothing is
+    configured on the page: the credentials come from the app's pairing link and its updates,
+    stay out of the connection details, and are dropped with the pairing. A relay carries all of
+    the traffic, so the page lets go of it once it has been hidden for a minute, and connects
+    again when you come back.
   - **The same Wi-Fi as the computer,** when the router keeps its devices apart or won't route
     its own public address back in. After a stalled attempt the page suggests mobile data or
     another Wi-Fi network.

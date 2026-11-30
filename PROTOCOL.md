@@ -96,6 +96,7 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 | `answer` | `sessionId`, `cardId`, `choice`: `{kind:"option",index}`, `{kind:"options",indices}` (multi-select, or one index per question), `{kind:"picks",picks}` (one list for each question, for several questions where one is ticked; only to an app with `mixedQuestions`), `{kind:"text",text}` or `{kind:"reject"}` |
 | `openImage` | `id`, a fresh random id for this request, `sessionId`, `turn`: the turn number the reference is in, `ref`: the reference as Claude wrote it. Only with the `images` capability. `full: true` (only with `imagePreview`): the original of an image the app sent reduced, for the same `sessionId`, `turn` and `ref`. Any request still in flight is cancelled first |
 | `cancelImage` | `id`: stop sending that image; sent when the viewer closes while it loads, or before a newer `openImage` |
+| `z` | `data`: a large message, gzipped; only once the app said `compressed`: see *Compression* |
 
 ## App → page
 
@@ -113,6 +114,8 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 | `conversationDelta` | only to a page that says `conversationDelta`: `sessionId`, `baseMtimeMs` (the `mtimeMs` of the `conversation` it builds on), `mtimeMs`, `lastResponseAtMs` (optional, as in `conversation`), `first`, `from`, `entries`, `hasEarlier`. The page's new window is its held window's turns with `index` from `first` up to but not including `from`, then `entries`. A page that doesn't hold that `conversation` (another `baseMtimeMs` or session) ignores it and sends `openSession` for a whole one |
 | `earlier` | `sessionId`, `before`, `entries`: up to 10 turns before turn `before`, `hasEarlier`: there are more before those |
 | `prompt` | `sessionId`, `card`: a permission card `{id, kind:"permission", toolName, summary, options:[{label}]}`, a question card `{id, kind:"question", questions:[{header, question, multiSelect, options:[{label, description?}]}]}`, the app's own question `{id, kind:"confirm", title, body, options:[{label}]}` (such as the over-budget reminder before it starts a session; the first option goes ahead), a plan card `{id, kind:"plan", plan, cut, options:[{label, input?}]}` (Claude's plan with the options of the plan menu as the app read them off its screen; `input`: the option is a text box, answered with `{kind:"text", text}`; `cut`: the plan is longer than `plan`; only to a page that says `planCards`), or `null` once it's answered. A card of a kind the page doesn't know says to answer in the app |
+| `turn` | `turn`: `{urls, username, credential}` or `null`, and `pausedUntilMs` (optional): the relay this phone may use, sent when it changes; only to a page that says `turn`: see *The TURN relay* |
+| `z` | `data`: a large message, gzipped; only to a page that says `compressed`: see *Compression* |
 | `error` | `message` |
 | `goodbye` | `reason`: `"disconnected"` (ended in the app), `"replaced"` (this phone connected to the app again, from another tab or browser) or `"refused"` (the pairing check failed) |
 | `usage` | `usage`: `{percent, dailyUsd, level}`, today's spend as a percentage of today's budget share, and that share in USD; `level` is `"ok"`, `"warn"` or `"alert"`. `null` when the app has no budget set |
@@ -134,6 +137,12 @@ the app won't send it, so the page sends `cancelImage` and shows the image could
 A request that hears nothing for 20 seconds (no `image` or `imagePiece` for it) is given up the
 same way, with an offer to ask again. So are pieces that don't add up to the header's `size`,
 and bytes the browser can't show as an image.
+
+A big image can come reduced, to a page that said `imagePreview`: the `image` header has `mime`
+`image/webp` and `original: {size, width, height}` for the full image, and the page shows it with
+a Full size button. That sends `openImage` with `full: true` and the same `sessionId`, `turn` and
+`ref`, and the app answers with the original, whose header has no `original`. An image with no
+`original` is the whole file.
 
 An image reference is a code span or a Markdown link target (`<...>` or bare) that ends in
 `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.bmp`, isn't a URL, isn't led by `\`, `//` or
@@ -163,8 +172,10 @@ and ignores names it doesn't know:
 | `plainPaths` | counts plain full paths as image references too; only with `images` | 0.27.0, alongside `images` |
 | `certRestart` | offers Restart session for a running session whose row has `certError`, and sends `restartSession` | 0.29.0, always |
 | `mixedQuestions` | answers several questions where one is ticked, sending `picks`; without it, such a card says to answer in the app | 0.29.0, always |
-| `imagePreview` | shows an image the app sent reduced, with a Full size button that sends `openImage` with `full: true`; the app sends a reduced image only to a page that says `imagePreview`, and names it only while `images` is on | not yet |
-| `compressed` | sends its own large messages as `z`; the app sends them the same way to a page that says `compressed` | not yet |
+| `imagePreview` | shows an image the app sent reduced, with a Full size button that sends `openImage` with `full: true`; the app sends a reduced image only to a page that says `imagePreview`, and names it only while `images` is on | the next app release |
+| `compressed` | sends its own large messages as `z`; the app sends them the same way to a page that says `compressed` | the next app release |
+| `conversationDelta` | named when the app can send deltas; the page applies each one it gets (see *Conversation deltas*) | the next app release |
+| `turn` | named while the app has a TURN relay for phones; the page keeps the credentials it's sent (see *The TURN relay*) | the next app release |
 
 The screen lock comes before `welcome`, so it's said in `challenge` instead: `enrolUV` and
 `requireUV` (see *Screen lock*), first sent by 0.27.0, while the app's screen
@@ -177,9 +188,10 @@ The other way, the page names what it shows in `hello`'s `features`, so a newer 
 |---|---|---|
 | `planCards` | sends a `plan` card for Claude's plan prompt | 0.27.0 |
 | `mixedQuestions` | sends a card for several questions where one is ticked, and types its `picks` | 0.29.0 |
-| `compressed` | sends large messages as `z` (see *Compression*) | not yet |
-| `conversationDelta` | sends only the turns of the live window that changed, as `conversationDelta`, after a whole `conversation` | not yet |
-| `imagePreview` | sends an image reduced, with `original` in its header, and the original on `openImage` with `full: true` | not yet |
+| `turn` | sends `turn`, the relay's credentials and when it's paused (see *The TURN relay*) | the next app release |
+| `compressed` | sends large messages as `z` (see *Compression*) | the next app release |
+| `conversationDelta` | sends only the turns of the live window that changed, as `conversationDelta`, after a whole `conversation` | the next app release |
+| `imagePreview` | sends an image reduced, with `original` in its header, and the original on `openImage` with `full: true` | the next app release |
 
 A page change that needs new app behaviour adds a name here, with the app change that sends it,
 and goes live whenever it's ready: apps that don't send the name carry on as before.
@@ -191,16 +203,53 @@ Either end may send `{ v: 1, type: "z", data }` in place of a large message: `da
 once its JSON is 1024 characters or more; shorter ones, and `challenge`, `auth`, `authed`, `enrol`,
 `enrolled`, `confirmCode`, `pairingConfirmed`, `hello`, `welcome`, `goodbye` and `imagePiece`,
 always go plain. Each end compresses only after the other named `compressed` in `features`: the
-page in `hello`, the app in `welcome`. A receiver handles messages in the order they arrived, a
+page in `hello`, the app in `welcome`, so each connection starts plain. A receiver handles messages in the order they arrived, a
 plain one after any compressed one before it. One it cannot unpack is dropped.
+
+## Conversation deltas
+
+An app told `conversationDelta` first sends a whole `conversation` for the open session, then, as
+the live window changes, a `conversationDelta` in place of repeating it. The page holds the last
+live window it took, a `conversation` or one built from a delta, and the new window is
+`held.entries.filter(e => e.index >= first && e.index < from).concat(entries)`, with `mtimeMs`,
+`lastResponseAtMs` and `hasEarlier` from the delta.
+
+The page applies a delta only when its `sessionId` is the open session and its `baseMtimeMs` is
+the `mtimeMs` of the window it holds. A delta for another session is ignored. Any other mismatch,
+or no window held, sends `openSession` once for a whole `conversation`, and deltas are ignored
+until it arrives. A page that never says `conversationDelta` is sent a whole `conversation` every
+time.
+
+## The TURN relay
+
+Only the phone uses a TURN relay: the app's own servers stay STUN only. The credentials come in
+the pairing link (see *Pairing link*), and the app sends `turn` to a page that said `turn`
+whenever they change. `turn` is `{urls, username, credential}`, or `null` when the app has no
+relay any more, which clears the page's. `urls` are `turn:` or `turns:` servers, each with at
+most a `?transport=udp` or `?transport=tcp`; a message with no usable server, no username or no
+password is ignored.
+
+`pausedUntilMs` (optional, milliseconds since the epoch by the app's clock) says the relay's
+allowance is used until then. The page keeps the credentials but offers no relay while that time
+is ahead of its own clock, and uses it again once it passes, with no further message.
+
+The page keeps the relay out of every log: a username shows as its first 4 characters and `…`, a
+password never shows, and a server's `?…` part is never shown.
+
+While the page is hidden, a connection that goes through the phone's own relay is released after
+60 s, which stops the traffic it costs. The pairing is kept, and showing the page connects again,
+as after any lost connection. A shorter time hidden, or a direct connection, changes nothing.
 
 ## Pairing link
 
 The app's QR code opens `<page url>#peer=<desktop peer id>&server=<pairing server>&stun=<relay
-server>…&k=<code>`, each value URL-encoded. `server` is the PeerJS server's URL, which must be
+server>…&turn=<relay url>…&tu=<username>&tp=<password>&k=<code>`, each value URL-encoded. The
+`turn`, `tu` and `tp` are there only while the app has a relay for phones (see *The TURN relay*). `server` is the PeerJS server's URL, which must be
 https:// (http:// only for `localhost` or `127.0.0.1`, as the tests use); a link without a usable
 one isn't a pairing. There's a `stun` for each relay server set in the app, `stun:` or `stuns:`
-only. The page has no servers of its own, and keeps these with the pairing for reconnects. The
+only. A `turn` is a relay URL, repeated once for each, followed by one `tu` and one `tp`; they
+reach the page byte for byte, whatever characters the password holds. The page has no servers of
+its own, and keeps these with the pairing for reconnects. The
 code is 32 random bytes, base64url; the app shows a new one every 30 seconds, takes each for under
 a minute, and takes none once a phone has paired. Browsers never send the `#` part to the
 page's host, and the page takes it out of the address bar as soon as it loads. The page keeps

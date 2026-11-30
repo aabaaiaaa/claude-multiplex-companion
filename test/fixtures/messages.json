@@ -121,6 +121,15 @@
     },
     {
       "v": 1,
+      "type": "openImage",
+      "id": "img-3",
+      "sessionId": "session-1",
+      "turn": 2,
+      "ref": "C:\\work\\shots\\far-side.png",
+      "full": true
+    },
+    {
+      "v": 1,
       "type": "cancelImage",
       "id": "img-1"
     }
@@ -251,6 +260,36 @@
             {
               "kind": "text",
               "text": "Added the test."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1700000000000,
+      "mtimeMs": 1700000003000,
+      "lastResponseAtMs": 1700000002000,
+      "first": 0,
+      "from": 1,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 1,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass."
             }
           ]
         }
@@ -404,6 +443,21 @@
     {
       "v": 1,
       "type": "image",
+      "id": "img-4",
+      "sessionId": "session-1",
+      "ref": "C:\\work\\shots\\far-side.png",
+      "mime": "image/webp",
+      "size": 184320,
+      "pieces": 3,
+      "original": {
+        "size": 3407872,
+        "width": 2560,
+        "height": 1440
+      }
+    },
+    {
+      "v": 1,
+      "type": "image",
       "id": "img-2",
       "sessionId": "session-1",
       "ref": "C:\\work\\shots\\missing.png",
@@ -413,6 +467,19 @@
       "v": 1,
       "type": "imageDone",
       "id": "img-1"
+    },
+    {
+      "v": 1,
+      "type": "turn",
+      "turn": {
+        "urls": [
+          "turn:turn.example.com:3478",
+          "turns:turn.example.com:443?transport=tcp"
+        ],
+        "username": "phone-user",
+        "credential": "example-password"
+      },
+      "pausedUntilMs": 1764547200000
     }
   ],
   "authVector": {
@@ -428,5 +495,34 @@
     "appFp": "sha-256 AA:BB:CC",
     "phoneFp": "sha-256 DD:EE:FF",
     "challenge": "8bduyn-QlgppPKi3CG-uter_FFLbMpk1uk9zn4fg7CQ"
+  },
+  "zVector": {
+    "message": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500000000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Run the parser tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Step 1: ran the parser tests again; all of them passed. Step 2: ran the parser tests again; all of them passed. Step 3: ran the parser tests again; all of them passed. Step 4: ran the parser tests again; all of them passed. Step 5: ran the parser tests again; all of them passed. Step 6: ran the parser tests again; all of them passed. Step 7: ran the parser tests again; all of them passed. Step 8: ran the parser tests again; all of them passed. Step 9: ran the parser tests again; all of them passed. Step 10: ran the parser tests again; all of them passed. Step 11: ran the parser tests again; all of them passed. Step 12: ran the parser tests again; all of them passed. Step 13: ran the parser tests again; all of them passed. Step 14: ran the parser tests again; all of them passed. Step 15: ran the parser tests again; all of them passed. Step 16: ran the parser tests again; all of them passed. Step 17: ran the parser tests again; all of them passed. Step 18: ran the parser tests again; all of them passed. Step 19: ran the parser tests again; all of them passed. Step 20: ran the parser tests again; all of them passed. Step 21: ran the parser tests again; all of them passed. Step 22: ran the parser tests again; all of them passed. Step 23: ran the parser tests again; all of them passed. Step 24: ran the parser tests again; all of them passed."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": false
+    },
+    "data": "H4sIAAAAAAACCp3UP0/DMBCH4a9i/WaDeiFtwWxIDAwsMKIMhl4bC8eOfG5VVOW7o/BHCDFxXmLp/NrLo5xwgCOL+jYyHF5yOnARX0NOsBAWCTndbeC+92cEi6GGge8Fjtardrn4WhacagkscE8nvIY0Z3Vf5ptC2vARrrUYSx7GCoeHfTK1ZzP6IlxMZakyn6w8/L4h5zgPon/mOE9w46VHN9mfI3yssJ8fh8fKoyFniv/7gPE7H9K18TGavJ3Hgxm9CG/OzUfXKLsLZdcqu6WyWym7tbK7VHZXyo4W2lArhrRkSGuGtGhIq4a0bEjrhrRwSCun0cpp1P8arZxGK6f5vxxM3dRZ9F5ufYmBC9zWR+HpHZjqVSI7BgAA"
   }
 }
