@@ -211,7 +211,7 @@ export class Connection {
       if (document.visibilityState === "visible") {
         if (this.status === "reconnecting") this.retryNow();
       } else if (this.ownRelay) {
-        this.hiddenTimer = setTimeout(() => this.releaseRelay(), HIDDEN_RELEASE_MS);
+        this.armHiddenRelease();
       }
     });
     window.addEventListener("pagehide", () => this.releaseRelay());
@@ -535,6 +535,8 @@ export class Connection {
         this.log(`Route: ${routeKind(route)} (this phone ${route.local} ↔ the computer ${route.remote})`);
         if (conn === this.conn) {
           this.ownRelay = route.viaOwnRelay;
+          // A relay that comes up while the page is already hidden needs its own timer.
+          if (this.ownRelay && document.visibilityState === "hidden") this.armHiddenRelease();
           this.onRoute(routeKind(route));
         }
       }).catch(() => {});
@@ -638,6 +640,11 @@ export class Connection {
     this.timer = setTimeout(() => this.connect(), delay);
   }
 
+  armHiddenRelease() {
+    clearTimeout(this.hiddenTimer);
+    this.hiddenTimer = setTimeout(() => this.releaseRelay(), HIDDEN_RELEASE_MS);
+  }
+
   /** Closes the peer so its TURN allocation stops costing traffic; the pairing stays, and showing
    *  the page again reconnects. */
   releaseRelay() {
@@ -664,6 +671,7 @@ export class Connection {
     const peer = this.peer;
     this.peer = null;
     this.conn = null;
+    this.ownRelay = false;
     peer?.destroy();
   }
 

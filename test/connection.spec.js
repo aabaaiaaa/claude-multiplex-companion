@@ -510,7 +510,7 @@ async function reportLocalRelay(context) {
     RTCPeerConnection.prototype.getStats = async function (...args) {
       const report = await real.apply(this, args);
       const copy = new Map();
-      report.forEach((s, id) => copy.set(id, s.type === "local-candidate" ? { ...s, candidateType: "relay" } : s));
+      report.forEach((s, id) => copy.set(id, s.type === "local-candidate" && window.relayOn !== false ? { ...s, candidateType: "relay" } : s));
       return copy;
     };
   });
@@ -588,4 +588,29 @@ test("keeps a relayed route while the page stays visible", async ({ context }) =
   await expect(phone.locator(".diagnostics-route")).toHaveText("Current route: relayed");
   await phone.clock.fastForward("10:00");
   await expect(phone.locator(".status")).toHaveText("Connected");
+});
+
+test("releases a relay that connects while the page is already hidden", async ({ context }) => {
+  await reportLocalRelay(context);
+  await context.clock.install();
+  const id = deskId();
+  const desk = await openDesk(context, id);
+  const phone = await context.newPage();
+  await phone.addInitScript(() => { window.relayOn = false; });
+  await phone.goto(phoneLink(id));
+  await expect(phone.locator(".status")).toHaveText("Connected");
+  await showRoute(phone);
+  await expect(phone.locator(".diagnostics-route")).toHaveText("Current route: direct");
+  await setVisible(phone, false);
+  // The connection drops and comes back on the phone's own relay, with the page still hidden.
+  await phone.evaluate(() => { window.relayOn = true; });
+  await desk.evaluate(() => window.desk.closeConnection());
+  await expect(phone.locator(".status")).toHaveText("Reconnecting…");
+  await phone.clock.fastForward("00:02");
+  await expect(phone.locator(".status")).toHaveText("Connected");
+  await expect(phone.locator(".diagnostics-route")).toHaveText("Current route: relayed");
+  await phone.clock.fastForward("01:00");
+  await expect(phone.locator(".status")).toHaveText("Reconnecting…");
+  await expect(phone.locator(".diagnostics-log")).toContainText("Relay released while the page is hidden");
+  expect(await phone.evaluate(() => localStorage.getItem("cmx-companion-pairing"))).not.toBeNull();
 });
