@@ -502,3 +502,90 @@ test("loads PeerJS only if its bytes match the hash the page pins", async ({ con
   await expect.poll(() => tampered.evaluate(() => document.readyState)).toBe("complete");
   expect(await tampered.evaluate(() => ({ ran: window.tampered === true, peer: typeof window.Peer }))).toEqual({ ran: false, peer: "undefined" });
 });
+
+/** Makes the phone's own candidates read as TURN relay ones in the stats, as when it's allocated one. */
+async function reportLocalRelay(context) {
+  await context.addInitScript(() => {
+    const real = RTCPeerConnection.prototype.getStats;
+    RTCPeerConnection.prototype.getStats = async function (...args) {
+      const report = await real.apply(this, args);
+      const copy = new Map();
+      report.forEach((s, id) => copy.set(id, s.type === "local-candidate" ? { ...s, candidateType: "relay" } : s));
+      return copy;
+    };
+  });
+}
+
+const setVisible = (phone, visible) => phone.evaluate(v => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (v ? "visible" : "hidden") });
+  document.dispatchEvent(new Event("visibilitychange"));
+}, visible);
+
+async function pairedWithClock(context) {
+  await context.clock.install();
+  const id = deskId();
+  await openDesk(context, id);
+  const phone = await openPhone(context, id);
+  await expect(phone.locator(".status")).toHaveText("Connected");
+  return phone;
+}
+
+const showRoute = async phone => {
+  await phone.locator(".menu-button").click();
+  await phone.locator(".menu-details").click();
+};
+
+test("releases a relayed route after a minute hidden, keeps the pairing, and reconnects when shown", async ({ context }) => {
+  await reportLocalRelay(context);
+  const phone = await pairedWithClock(context);
+  await showRoute(phone);
+  await expect(phone.locator(".diagnostics-route")).toHaveText("Current route: relayed");
+  await setVisible(phone, false);
+  await phone.clock.fastForward("01:00");
+  await expect(phone.locator(".status")).toHaveText("Reconnecting…");
+  await expect(phone.locator(".diagnostics-log")).toContainText("Relay released while the page is hidden");
+  expect(await phone.evaluate(() => localStorage.getItem("cmx-companion-pairing"))).not.toBeNull();
+  await expect(phone.locator(".screen-ended")).toBeHidden();
+  await setVisible(phone, true);
+  await expect(phone.locator(".status")).toHaveText("Connected");
+});
+
+test("releases a relayed route at once on pagehide", async ({ context }) => {
+  await reportLocalRelay(context);
+  const phone = await pairedWithClock(context);
+  await showRoute(phone);
+  await expect(phone.locator(".diagnostics-route")).toHaveText("Current route: relayed");
+  await phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect(phone.locator(".status")).toHaveText("Reconnecting…");
+  expect(await phone.evaluate(() => localStorage.getItem("cmx-companion-pairing"))).not.toBeNull();
+});
+
+test("keeps a direct route while hidden", async ({ context }) => {
+  const phone = await pairedWithClock(context);
+  await setVisible(phone, false);
+  await phone.clock.fastForward("02:00");
+  await phone.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect(phone.locator(".status")).toHaveText("Connected");
+});
+
+test("keeps a relayed route that is hidden for under a minute", async ({ context }) => {
+  await reportLocalRelay(context);
+  const phone = await pairedWithClock(context);
+  await showRoute(phone);
+  await expect(phone.locator(".diagnostics-route")).toHaveText("Current route: relayed");
+  await setVisible(phone, false);
+  await phone.clock.fastForward("00:59");
+  await setVisible(phone, true);
+  await phone.clock.fastForward("00:30");
+  await expect(phone.locator(".status")).toHaveText("Connected");
+  await expect(phone.locator(".diagnostics-log")).not.toContainText("Relay released");
+});
+
+test("keeps a relayed route while the page stays visible", async ({ context }) => {
+  await reportLocalRelay(context);
+  const phone = await pairedWithClock(context);
+  await showRoute(phone);
+  await expect(phone.locator(".diagnostics-route")).toHaveText("Current route: relayed");
+  await phone.clock.fastForward("10:00");
+  await expect(phone.locator(".status")).toHaveText("Connected");
+});

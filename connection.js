@@ -43,6 +43,8 @@ export async function readRoute(pc) {
   if (!local || !remote) return null;
   return {
     relayed: local.candidateType === "relay" || remote.candidateType === "relay",
+    // Only the phone's own allocation costs traffic while the page sits unused.
+    viaOwnRelay: local.candidateType === "relay",
     local: `${local.candidateType ?? "?"}/${local.protocol ?? "?"}`,
     remote: `${remote.candidateType ?? "?"}/${remote.protocol ?? "?"}`,
   };
@@ -50,6 +52,9 @@ export async function readRoute(pc) {
 
 /** "relayed" when either end goes through a TURN relay, else "direct". */
 export const routeKind = route => (route.relayed ? "relayed" : "direct");
+
+/** How long a hidden page keeps its own TURN relay before releasing it. */
+export const HIDDEN_RELEASE_MS = 60_000;
 
 /** Wait this long before each retry; the last value repeats. */
 const RETRY_MS = [1000, 2000, 5000, 10000];
@@ -197,9 +202,19 @@ export class Connection {
     this.attempt = 0;
     this.timer = null;
     this.pairing = null;
+    /** Whether the route in use goes through this phone's own TURN allocation. */
+    this.ownRelay = false;
+    this.hiddenTimer = null;
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && this.status === "reconnecting") this.retryNow();
+      clearTimeout(this.hiddenTimer);
+      this.hiddenTimer = null;
+      if (document.visibilityState === "visible") {
+        if (this.status === "reconnecting") this.retryNow();
+      } else if (this.ownRelay) {
+        this.hiddenTimer = setTimeout(() => this.releaseRelay(), HIDDEN_RELEASE_MS);
+      }
     });
+    window.addEventListener("pagehide", () => this.releaseRelay());
   }
 
   start() {
@@ -518,7 +533,10 @@ export class Connection {
         if (key === shown) return;
         shown = key;
         this.log(`Route: ${routeKind(route)} (this phone ${route.local} ↔ the computer ${route.remote})`);
-        if (conn === this.conn) this.onRoute(routeKind(route));
+        if (conn === this.conn) {
+          this.ownRelay = route.viaOwnRelay;
+          this.onRoute(routeKind(route));
+        }
       }).catch(() => {});
     };
     pc.addEventListener("icegatheringstatechange", () => this.log(`ICE gathering: ${pc.iceGatheringState}`));
@@ -540,7 +558,10 @@ export class Connection {
       }
       if (ROUTE_GONE.includes(pc.iceConnectionState)) {
         shown = null;
-        if (conn === this.conn) this.onRoute(null);
+        if (conn === this.conn) {
+          this.ownRelay = false;
+          this.onRoute(null);
+        }
       }
       if (!reported && ICE_GAVE_UP.includes(pc.iceConnectionState)) {
         reported = true;
@@ -615,6 +636,21 @@ export class Connection {
     this.attempt += 1;
     this.log(`Retrying in ${delay / 1000}s`);
     this.timer = setTimeout(() => this.connect(), delay);
+  }
+
+  /** Closes the peer so its TURN allocation stops costing traffic; the pairing stays, and showing
+   *  the page again reconnects. */
+  releaseRelay() {
+    clearTimeout(this.hiddenTimer);
+    this.hiddenTimer = null;
+    if (!this.ownRelay || this.status !== "connected") return;
+    this.log("Relay released while the page is hidden");
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.ownRelay = false;
+    this.dropPeer();
+    this.onRoute(null);
+    this.setStatus("reconnecting");
   }
 
   retryNow() {
