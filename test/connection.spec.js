@@ -18,7 +18,7 @@ test("connects to the desktop and says hello", async ({ context }) => {
   expect(hello).toMatchObject({ v: 1, type: "hello" });
   expect(typeof hello.clientId).toBe("string");
   // What it shows beyond the base protocol, so the app sends it plan cards, mixed forms and TURN updates.
-  expect(hello.features).toEqual(["planCards", "mixedQuestions", "turn", "compressed", "imagePreview"]);
+  expect(hello.features).toEqual(["planCards", "mixedQuestions", "turn", "compressed", "conversationDelta", "imagePreview"]);
 });
 
 test("waits for the computer to confirm a new pairing, showing its code, then says hello", async ({ context }) => {

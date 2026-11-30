@@ -1,0 +1,1903 @@
+[
+  {
+    "name": "last turn grew",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500000000,
+      "lastResponseAtMs": 1764499990000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500003000,
+      "lastResponseAtMs": 1764500002000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500000000,
+      "mtimeMs": 1764500003000,
+      "lastResponseAtMs": 1764500002000,
+      "first": 4,
+      "from": 6,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    }
+  },
+  {
+    "name": "new turn added",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500003000,
+      "lastResponseAtMs": 1764500002000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500006000,
+      "lastResponseAtMs": 1764500002000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": []
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500003000,
+      "mtimeMs": 1764500006000,
+      "lastResponseAtMs": 1764500002000,
+      "first": 4,
+      "from": 7,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": []
+        }
+      ],
+      "hasEarlier": true
+    }
+  },
+  {
+    "name": "window moved (first turn dropped)",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500006000,
+      "lastResponseAtMs": 1764500002000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": []
+        }
+      ],
+      "hasEarlier": true
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500009000,
+      "lastResponseAtMs": 1764500008000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500006000,
+      "mtimeMs": 1764500009000,
+      "lastResponseAtMs": 1764500008000,
+      "first": 5,
+      "from": 7,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    }
+  },
+  {
+    "name": "middle turn changed",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500009000,
+      "lastResponseAtMs": 1764500008000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500012000,
+      "lastResponseAtMs": 1764500011000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500009000,
+      "mtimeMs": 1764500012000,
+      "lastResponseAtMs": 1764500011000,
+      "first": 4,
+      "from": 5,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    }
+  },
+  {
+    "name": "nothing changed",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500012000,
+      "lastResponseAtMs": 1764500011000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500015000,
+      "lastResponseAtMs": 1764500011000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500012000,
+      "mtimeMs": 1764500015000,
+      "lastResponseAtMs": 1764500011000,
+      "first": 4,
+      "from": 8,
+      "entries": [],
+      "hasEarlier": true
+    }
+  },
+  {
+    "name": "turn dropped from the middle",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500015000,
+      "lastResponseAtMs": 1764500011000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500018000,
+      "lastResponseAtMs": 1764500011000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500015000,
+      "mtimeMs": 1764500018000,
+      "lastResponseAtMs": 1764500011000,
+      "first": 4,
+      "from": 6,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    }
+  },
+  {
+    "name": "hasEarlier turned on",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500018000,
+      "lastResponseAtMs": 1764500011000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": []
+        }
+      ],
+      "hasEarlier": false
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500021000,
+      "lastResponseAtMs": 1764500020000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500018000,
+      "mtimeMs": 1764500021000,
+      "lastResponseAtMs": 1764500020000,
+      "first": 5,
+      "from": 7,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    }
+  },
+  {
+    "name": "next without lastResponseAtMs",
+    "prev": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500021000,
+      "lastResponseAtMs": 1764500020000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": []
+        }
+      ],
+      "hasEarlier": true
+    },
+    "next": {
+      "v": 1,
+      "type": "conversation",
+      "sessionId": "session-1",
+      "mtimeMs": 1764500024000,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 4,
+          "prompt": "Add a test for the parser",
+          "items": [
+            {
+              "kind": "text",
+              "text": "I'll look at the parser first."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Read parser.ts",
+                "Grep \"parse\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "The parser splits each line on commas and trims every field. I'll add a case for an empty line and one for a comma inside quotes."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.test.ts"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Added both cases."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 5,
+          "prompt": "Run the tests",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "All 42 tests pass, including the two new parser cases."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash npm run lint"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Lint is clean too."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 6,
+          "prompt": "Rename parseLine to readLine everywhere",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Grep \"parseLine\""
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "It's used in three files. Renaming it now."
+            },
+            {
+              "kind": "tools",
+              "labels": [
+                "Edit parser.ts",
+                "Edit reader.ts",
+                "Edit parser.test.ts",
+                "Bash npm test"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Renamed in all three files, and the tests still pass."
+            }
+          ]
+        },
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    },
+    "delta": {
+      "v": 1,
+      "type": "conversationDelta",
+      "sessionId": "session-1",
+      "baseMtimeMs": 1764500021000,
+      "mtimeMs": 1764500024000,
+      "first": 4,
+      "from": 7,
+      "entries": [
+        {
+          "kind": "turn",
+          "index": 7,
+          "prompt": "Commit it",
+          "items": [
+            {
+              "kind": "tools",
+              "labels": [
+                "Bash git status",
+                "Bash git commit"
+              ]
+            },
+            {
+              "kind": "text",
+              "text": "Committed as \"Rename parseLine to readLine\"."
+            }
+          ]
+        }
+      ],
+      "hasEarlier": true
+    }
+  }
+]

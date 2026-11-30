@@ -1267,3 +1267,53 @@ test("clears a pending prompt sent twice in a row, though the window moves on", 
     [{ kind: "turn", index: 9, prompt: "continue", items: [] }, { kind: "turn", index: 10, prompt: "continue", items: [] }]);
   await expect(phone.locator(".chat .you.ghost")).toHaveCount(0);
 });
+
+// ---- Conversation deltas ------------------------------------------------------
+
+const deltaTurns = (from, to, reply = n => `Reply ${n}.`) => Array.from({ length: to - from + 1 }, (_, n) => ({
+  kind: "turn", index: from + n, prompt: `Prompt ${from + n}`, items: [{ kind: "text", text: reply(from + n) }],
+}));
+const fullConversation = (desk, mtimeMs, entries) => desk.evaluate(([t, e]) =>
+  window.desk.send({ type: "conversation", sessionId: "session-1", mtimeMs: t, entries: e, hasEarlier: false }), [mtimeMs, entries]);
+const deltaMessage = (desk, d) => desk.evaluate(x => window.desk.send({ type: "conversationDelta", sessionId: "session-1", ...x }), d);
+const chatText = phone => phone.locator(".chat").innerText();
+const openAsks = async desk => (await deskReceived(desk)).filter(m => m.type === "openSession").length;
+
+test("a conversation delta renders the same chat as the equivalent full message", async ({ context }) => {
+  const { desk, phone } = await paired(context, LIVE);
+  await openFirst(phone, desk);
+  const grown = n => (n === 3 ? "Reply 3, now longer." : `Reply ${n}.`);
+  await fullConversation(desk, 1000, deltaTurns(1, 3));
+  await expect(phone.locator(".chat .you")).toHaveCount(3);
+  await deltaMessage(desk, { baseMtimeMs: 1000, mtimeMs: 2000, first: 1, from: 3, entries: deltaTurns(3, 4, grown), hasEarlier: false });
+  await expect(phone.locator(".chat .you")).toHaveCount(4);
+  const viaDelta = await chatText(phone);
+  await fullConversation(desk, 3000, deltaTurns(1, 4, grown));
+  await expect.poll(() => chatText(phone)).toBe(viaDelta);
+  expect(viaDelta).toContain("Reply 3, now longer.");
+});
+
+test("a delta that doesn't fit the held conversation is ignored and a full one is asked for", async ({ context }) => {
+  const { desk, phone } = await paired(context, LIVE);
+  await openFirst(phone, desk);
+  await fullConversation(desk, 1000, deltaTurns(1, 2));
+  await expect(phone.locator(".chat .you")).toHaveCount(2);
+  const before = await openAsks(desk);
+  await deltaMessage(desk, { baseMtimeMs: 999, mtimeMs: 2000, first: 1, from: 3, entries: deltaTurns(3, 3), hasEarlier: false });
+  await expect.poll(() => openAsks(desk)).toBe(before + 1);
+  // The fake app answers with its own fixture conversation; the unfitting delta's turn is never shown.
+  await expect(phone.locator(".chat .you")).toHaveCount(1);
+  await expect(phone.locator(".chat")).not.toContainText("Prompt 3");
+});
+
+test("a delta after the session was closed and reopened is not applied to the old window", async ({ context }) => {
+  const { desk, phone } = await paired(context, LIVE);
+  await openFirst(phone, desk);
+  await fullConversation(desk, 1000, deltaTurns(1, 2));
+  await expect(phone.locator(".chat .you")).toHaveCount(2);
+  await phone.locator(".back").click();
+  await phone.locator(".session-list li", { hasText: "parser-work" }).click();
+  await expect.poll(() => openAsks(desk)).toBe(2);
+  await deltaMessage(desk, { baseMtimeMs: 1000, mtimeMs: 2000, first: 1, from: 3, entries: deltaTurns(3, 3), hasEarlier: false });
+  await expect.poll(() => openAsks(desk)).toBe(3);
+});

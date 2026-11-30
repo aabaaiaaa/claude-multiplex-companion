@@ -1,4 +1,5 @@
 import { Connection } from "./connection.js";
+import { applyDelta } from "./conversation-delta.js";
 import { appFeatures } from "./desktop-features.js";
 import { desktopTooOld, MIN_DESKTOP_VERSION } from "./desktop-version.js";
 import { formatText } from "./format.js";
@@ -42,6 +43,8 @@ const TROUBLE = {
 const state = {
   sessions: [],
   openId: null,
+  /** The last full live-window `conversation` message, which a `conversationDelta` builds on. */
+  liveConversation: null,
   cards: new Map(),
   answered: new Set(),
   status: "connecting",
@@ -188,6 +191,7 @@ document.addEventListener("visibilitychange", () => {
 
 function openSession(id) {
   state.openId = id;
+  state.liveConversation = null;
   if (state.unseen.delete(id)) renderList();
   state.entries = [];
   state.earlier = [];
@@ -208,6 +212,7 @@ function openSession(id) {
 
 function closeSession() {
   state.openId = null;
+  state.liveConversation = null;
   state.reopening = false;
   draft = null;
   connection.send({ type: "closeSession" });
@@ -232,6 +237,7 @@ function wipe({ keepDraft = false } = {}) {
   state.cards.clear();
   state.answered.clear();
   state.ghosts.clear();
+  state.liveConversation = null;
   state.entries = [];
   state.earlier = [];
   state.moreEarlier = false;
@@ -1013,10 +1019,17 @@ function onMessage(m) {
       if (!Array.isArray(m.entries)) break;
       settleGhosts(m.sessionId, m.entries);
       if (m.sessionId !== state.openId) break;
+      state.liveConversation = m;
       noteConversation(m.entries, m.mtimeMs, m.lastResponseAtMs);
       takeLiveWindow(m.entries, m.hasEarlier);
       renderChat();
       break;
+    case "conversationDelta": {
+      const full = state.openId && applyDelta(state.liveConversation, m);
+      if (full) onMessage(full);
+      else if (state.openId) connection.send({ type: "openSession", sessionId: state.openId });
+      break;
+    }
     case "earlier":
       takeEarlier(m);
       break;
@@ -1266,7 +1279,7 @@ setTextSize(SIZES.includes(savedSize) ? savedSize : 1, false);
 /** How often to look for a newer deploy while the page is open. */
 const UPDATE_CHECK_MS = 5 * 60_000;
 /** Everything the page loads from its own site, fetched afresh before reloading. */
-const PAGE_FILES = ["index.html", "app.js", "auth.js", "connection.js", "desktop-features.js", "desktop-version.js", "format.js", "images.js", "screen-lock.js", "screen-lock-ui.js", "style.css", "turn.js", "version.js", "viewer.js", "wire.js"];
+const PAGE_FILES = ["index.html", "app.js", "auth.js", "connection.js", "conversation-delta.js", "desktop-features.js", "desktop-version.js", "format.js", "images.js", "screen-lock.js", "screen-lock-ui.js", "style.css", "turn.js", "version.js", "viewer.js", "wire.js"];
 
 /** The deployed version, read past the browser's cache; null if it can't be read. */
 async function deployedVersion() {

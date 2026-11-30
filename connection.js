@@ -7,7 +7,7 @@ import { createWire } from "./wire.js";
 
 /** What this page shows beyond the base protocol, told to the app in `hello` so it sends only
  *  what the page can show (PROTOCOL.md). */
-export const PAGE_FEATURES = Object.freeze(["planCards", "mixedQuestions", "turn", "compressed", "imagePreview"]);
+export const PAGE_FEATURES = Object.freeze(["planCards", "mixedQuestions", "turn", "compressed", "conversationDelta", "imagePreview"]);
 
 export const PAIRING_KEY = "cmx-companion-pairing";
 export const CLIENT_KEY = "cmx-companion-client";
