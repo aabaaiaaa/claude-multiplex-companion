@@ -232,3 +232,103 @@ test("says so when this phone has no screen lock the page can use", async ({ con
   await expect(phone.locator(".enrol-button")).toBeHidden();
   expect(await sentTypes(desk)).toEqual(["auth"]);
 });
+
+test.describe("the screen-lock pass", () => {
+  /** As `pairWithLock` with the screen lock set up, against an app that gives passes. */
+  async function setUpWithPasses(context) {
+    const p = await pairWithLock(context);
+    await p.desk.evaluate(() => { window.desk.lockPasses = true; });
+    await setUp(p.desk, p.phone);
+    return p;
+  }
+
+  const setVisible = (phone, visible) => phone.evaluate(v => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (v ? "visible" : "hidden") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, visible);
+  /** Moves the page's clock on by `ms`, as time spent hidden. */
+  const later = (phone, ms) => phone.evaluate(ms => {
+    const real = Date.now.bind(Date);
+    Date.now = () => real() + ms;
+  }, ms);
+  const auths = async desk => (await deskReceived(desk)).filter(m => m.type === "auth");
+  const reconnect = desk => desk.evaluate(() => window.desk.closeConnection());
+  const connections = desk => desk.evaluate(() => window.desk.connections);
+
+  test("reconnects without the screen lock while the page stays open, proving the pass instead", async ({ context }) => {
+    const { desk, phone } = await setUpWithPasses(context);
+    await reconnect(desk);
+    await expect.poll(() => connections(desk), { timeout: 30_000 }).toBe(2);
+    await expect(phone.locator(".status")).toHaveText("Connected");
+    const second = (await auths(desk))[1];
+    expect(second.passProof).toMatch(/^[\w-]{43}$/);
+    expect(second).not.toHaveProperty("webauthn");
+    expect(await challenges(desk)).toEqual(["pass"]);
+    const secret = await desk.evaluate(() => window.desk.lockPass.secret);
+    expect(JSON.stringify(await savedPairing(phone)), "kept only in memory").not.toContain(secret);
+    await phone.locator(".menu-button").click();
+    await phone.locator(".menu-details").click();
+    await expect(phone.locator(".diagnostics-log")).toContainText("not asked again, as this page has stayed open");
+    await expect(phone.locator(".diagnostics-log")).not.toContainText(secret);
+  });
+
+  test("keeps the pass through a hide shorter than 10 seconds", async ({ context }) => {
+    const { desk, phone } = await setUpWithPasses(context);
+    await setVisible(phone, false);
+    await later(phone, 9_000);
+    await setVisible(phone, true);
+    await reconnect(desk);
+    await expect.poll(() => connections(desk), { timeout: 30_000 }).toBe(2);
+    expect(await challenges(desk)).toEqual(["pass"]);
+  });
+
+  test("asks for the screen lock once the page was hidden for over 10 seconds, then gives a new pass", async ({ context }) => {
+    const { desk, phone } = await setUpWithPasses(context);
+    await setVisible(phone, false);
+    await later(phone, 11_000);
+    await setVisible(phone, true);
+    await reconnect(desk);
+    await expect(phone.locator(".screen-locked")).toBeVisible({ timeout: 30_000 });
+    await phone.locator(".unlock").click();
+    await expect(phone.locator(".status")).toHaveText("Connected");
+    expect(await challenges(desk)).toEqual([null]);
+    // The screen lock passed again, so the next reconnect needs only the new pass.
+    await reconnect(desk);
+    await expect.poll(() => connections(desk), { timeout: 30_000 }).toBe(3);
+    expect(await challenges(desk)).toEqual([null, "pass"]);
+  });
+
+  test("asks for the screen lock when a reconnect starts while hidden past the grace", async ({ context }) => {
+    const { desk, phone } = await setUpWithPasses(context);
+    await setVisible(phone, false);
+    await later(phone, 11_000);
+    await reconnect(desk);
+    await expect(phone.locator(".screen-locked")).toBeVisible({ timeout: 30_000 });
+    expect((await auths(desk)).length).toBe(1);
+  });
+
+  test("asks for the screen lock after the page is reopened", async ({ context }) => {
+    const { phone } = await setUpWithPasses(context);
+    await phone.goto("/index.html");
+    await expect(phone.locator(".screen-locked")).toBeVisible();
+  });
+
+  test("asks for the screen lock, keeping the pairing, when the app doesn't take the pass", async ({ context }) => {
+    const { desk, phone } = await setUpWithPasses(context);
+    await desk.evaluate(() => { window.desk.lockPass.secret = "d3Jvbmctc2VjcmV0LTAxMjM0NTY3ODlhYmNkZWY"; });
+    await reconnect(desk);
+    await expect(phone.locator(".screen-locked")).toBeVisible({ timeout: 30_000 });
+    expect(await challenges(desk)).toEqual(["wrong pass"]);
+    await phone.locator(".unlock").click();
+    await expect(phone.locator(".status")).toHaveText("Connected");
+    expect(await savedPairing(phone)).not.toBeNull();
+  });
+
+  test("asks for the screen lock when the app no longer holds the pass, as after a restart", async ({ context }) => {
+    const { desk, phone } = await setUpWithPasses(context);
+    await desk.evaluate(() => { window.desk.lockPass = null; });
+    await reconnect(desk);
+    await expect(phone.locator(".screen-locked")).toBeVisible({ timeout: 30_000 });
+    expect((await auths(desk)).length).toBe(1);
+  });
+});

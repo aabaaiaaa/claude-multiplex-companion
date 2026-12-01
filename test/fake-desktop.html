@@ -123,8 +123,14 @@
     },
     /** The phone's credential, once its `enrol` passed. */
     uvCred: null,
-    /** Each screen lock check's outcome: null for passed, else why not. */
+    /** Each screen lock check's outcome: null for passed, "pass" for passed with the page's pass,
+     *  else why not. */
     uvChecks: [],
+    /** Act as an app that gives a screen-lock pass after the screen lock passes, and takes it back
+     *  instead of the screen lock; off, as an app from before. */
+    lockPasses: false,
+    /** The pass the app holds, while `lockPasses` is on. */
+    lockPass: null,
     connections: 0,
     sessions: example("sessions").sessions,
     /**
@@ -189,6 +195,7 @@
   let waiting = null;
 
   const newSecret = () => toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const newPass = () => (desk.lockPass = { id: toBase64Url(crypto.getRandomValues(new Uint8Array(16))), secret: newSecret() });
 
   async function check(c, m, nonce) {
     // The desk's side of the link: its own certificate is the local one.
@@ -196,7 +203,13 @@
     const fps = { app: f?.local ?? "", phone: f?.remote ?? "" };
     const key = m.kind === "pair" ? desk.code : desk.deviceKey;
     let ok = !!key && sameProof(await proof(key, "phone", nonce, fps.app, fps.phone), m.proof);
-    if (ok && c.askedUV && m.kind === "device") {
+    let viaPass = false;
+    if (ok && c.askedUV && m.kind === "device" && !m.webauthn && m.passProof !== undefined && c.askedPass) {
+      ok = sameProof(await proof(c.askedPass.secret, "phone", nonce, fps.app, fps.phone), m.passProof);
+      desk.uvChecks.push(ok ? "pass" : "wrong pass");
+      viaPass = ok;
+      c.passedUV = ok;
+    } else if (ok && c.askedUV && m.kind === "device") {
       const why = await checkAssertion(c.askedUV, m.webauthn, await uvChallenge(nonce, fps.app, fps.phone));
       desk.uvChecks.push(why);
       ok = why === null;
@@ -213,7 +226,8 @@
       desk.deviceKey = issued;
       desk.code = null;
     }
-    c.send({ v: 1, type: "authed", proof: appProof, ...(issued ? { deviceKey: issued } : {}) });
+    const pass = c.passedUV && !viaPass && desk.lockPasses ? { pass: newPass() } : {};
+    c.send({ v: 1, type: "authed", proof: appProof, ...(issued ? { deviceKey: issued } : {}), ...pass });
     // As the app does: a phone asked to set up its screen lock gets nothing more until it has.
     if (c.askedEnrol) c.enrolling = true;
     else letIn(c);
@@ -241,7 +255,7 @@
     c.enrolling = false;
     c.passedUV = true;
     letIn(c);
-    answer({ ok: true });
+    answer({ ok: true, ...(desk.lockPasses ? { pass: newPass() } : {}) });
   }
 
   peer.on("connection", c => {
@@ -257,9 +271,10 @@
       nonce = newSecret();
       c.askedUV = desk.requireUV ? desk.uvCred : null;
       c.askedEnrol = desk.requireUV && !desk.uvCred;
+      c.askedPass = c.askedUV && desk.lockPasses ? desk.lockPass : null;
       c.send({
         v: 1, type: "challenge", nonce,
-        ...(c.askedUV ? { requireUV: true } : c.askedEnrol ? { enrolUV: true } : {}),
+        ...(c.askedUV ? { requireUV: true, ...(c.askedPass ? { passId: c.askedPass.id } : {}) } : c.askedEnrol ? { enrolUV: true } : {}),
         ...(desk.confirmPairing && !desk.confirmed ? { confirmPairing: true } : {}),
       });
     });

@@ -71,7 +71,9 @@ the PeerJS server that introduces them can't pose as either.
   **Unlock**, which asks for the phone's PIN, pattern, fingerprint or face. There's no way past
   either without it. The app checks the answer, so someone else picking up the unlocked phone
   later, or opening the page from its history, can't get back in without the lock. Cancelling
-  leaves the button to tap again. A phone with no screen lock can't connect while it's on.
+  leaves the button to tap again. A phone with no screen lock can't connect while it's on. With an
+  app that supports it, a reconnect while the page has stayed open (as when the Wi-Fi drops) needs
+  no Unlock; once the page has been hidden for 10 seconds, or reloaded, it does.
 - **Disconnect in the app, or closing it,** ends the pairing.
 - **An app too old for this page** gets an update request instead: the page names the oldest
   version it works with (`desktop-version.js`) and ends the pairing. What newer apps add, such as

@@ -55,9 +55,22 @@ read the lock, so it uses a WebAuthn credential that needs user verification, on
    rises. A cancelled or failed lock check sends nothing: Unlock stays, and the app waits
    60 s, then closes the connection and the page connects again. A reconnect the app turns down
    ends the pairing, as a refused key does.
+3. **The pass, while the page stays open.** Each time the screen lock passes, `enrolled` `ok` or
+   `authed` carries a new `pass`: `{id, secret}`, each base64url. The app holds one pass at a
+   time, until the pairing ends or the app restarts, and names it in each `requireUV` challenge
+   as `passId`. While the page still holds that pass, it answers without asking for the lock:
+   `auth` carries `passProof`, the proof over the challenge's lines (*The pairing check*) made
+   with the pass's secret, instead of `webauthn`. The secret never travels again, and the page
+   keeps the pass only in memory: never in storage, so a reload or a reopened page asks for the
+   lock. The page drops it once it has been hidden for 10 s (the phone locked, the screen went
+   off, or another app was in front), when it closes, and when a challenge names another pass
+   or none. A pass the app turns down, or one the app replaced while checking it, isn't the
+   screen lock failing: the page drops it and connects again, and that reconnect asks for the lock.
 
 A setup or Unlock left untouched gets the same 60 s. An app from before the setting never sends
-`enrolUV` or `requireUV`, and the page answers as before.
+`enrolUV` or `requireUV`, and the page answers as before. An app from before the pass sends no
+`pass` or `passId`, so every reconnect asks for the lock; a page from before it ignores both and
+always asks.
 
 ## Confirming a new pairing
 
@@ -82,7 +95,7 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 
 | type | fields |
 |---|---|
-| `auth` | `kind`, `proof`: see *The pairing check*; and `webauthn`: `{credentialId, authenticatorData, clientDataJSON, signature}`, each base64url, when the `challenge` had `requireUV`: see *Screen lock* |
+| `auth` | `kind`, `proof`: see *The pairing check*; and `webauthn`: `{credentialId, authenticatorData, clientDataJSON, signature}`, each base64url, when the `challenge` had `requireUV`, or instead `passProof` when it also named the pass the page holds: see *Screen lock* |
 | `enrol` | `credentialId`, `publicKey` (SPKI, as `getPublicKey()` gives it), `alg` (`-7`), `authenticatorData`, `clientDataJSON`, each base64url but `alg`: the phone's new screen-lock credential. Only after `authed`, when the `challenge` had `enrolUV` |
 | `hello` | `clientId`, a random id this page keeps in `localStorage`; `features`, what this page shows beyond the base protocol (`PAGE_FEATURES` in `connection.js`, see *Versions*) |
 | `listSessions` | none |
@@ -102,11 +115,11 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 
 | type | fields |
 |---|---|
-| `challenge` | `nonce`: see *The pairing check*; `requireUV: true` when the app wants the screen lock with a `"device"` answer, or `enrolUV: true` when it wants it set up after `authed`, before anything else: see *Screen lock*; `confirmPairing: true` while the person at the computer hasn't confirmed this phone yet: see *Confirming a new pairing* |
+| `challenge` | `nonce`: see *The pairing check*; `requireUV: true` when the app wants the screen lock with a `"device"` answer, with `passId` when it holds a pass, or `enrolUV: true` when it wants it set up after `authed`, before anything else: see *Screen lock*; `confirmPairing: true` while the person at the computer hasn't confirmed this phone yet: see *Confirming a new pairing* |
 | `confirmCode` | `code`: six digits the computer shows too, while the person there confirms this phone |
 | `pairingConfirmed` | none: the person at the computer confirmed this phone; the page is let in and sends `hello` |
-| `enrolled` | `ok`, and `reason` when not: the app's answer to `enrol`; on `ok` the page is let in and sends `hello` |
-| `authed` | `proof`, and `deviceKey` after a `"pair"`: see *The pairing check* |
+| `enrolled` | `ok`, and `reason` when not: the app's answer to `enrol`; on `ok` the page is let in and sends `hello`, and `pass` is the screen-lock pass (*Screen lock*) |
+| `authed` | `proof`, and `deviceKey` after a `"pair"`: see *The pairing check*; `pass` after the screen lock passed: see *Screen lock* |
 | `welcome` | `deviceId`, `appVersion`: the app's version, such as `"0.25.0"`, or empty if the app couldn't read it, `features`: what the app lets this phone do, see *Images* |
 | `features` | `features`: the same list as in `welcome`, sent again whenever it changes |
 | `sessions` | `sessions: [{id, name, state, live, canType, pending, canResume, certError, status, detail, awaiting, group, groupKey}]`, in the app's sidebar order. `status` is what the app's sidebar says (`"your turn"`, `"waiting on 2 agents"`), `detail` what's still running (`"Still running: 1 agent"`, or empty), `awaiting` whether it's your turn, `group` the sidebar group the row is in, to show (`"Awaiting input"`, or a folder name when the sidebar groups by folder), and `groupKey` that group's stable id, to group by (`"awaiting"`, `"processing"`, `"idle"`, `"resumable"`, or the folder name). `certError`, from an app with `certRestart`: the session is running and its last turn failed with a certificate error |
@@ -194,7 +207,7 @@ and ignores names it doesn't know:
 The screen lock comes before `welcome`, so it's said in `challenge` instead: `enrolUV` and
 `requireUV` (see *Screen lock*), first sent by 0.27.0, while the app's screen
 lock setting is on. `confirmPairing` (see *Confirming a new pairing*) is said there too, first
-sent by 0.28.0.
+sent by 0.28.0, and `passId` (see *Screen lock*), first sent by the next app release.
 
 The other way, the page names what it shows in `hello`'s `features`, so a newer app sends a newer card only to a page that can show it. An app that doesn't know a name ignores it:
 

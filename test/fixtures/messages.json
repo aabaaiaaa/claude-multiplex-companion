@@ -20,6 +20,13 @@
     },
     {
       "v": 1,
+      "type": "auth",
+      "kind": "device",
+      "proof": "ZLEsvUMGRKVw2-DDYf6ROwg6a32cHQO_fEVMo0UXgUc",
+      "passProof": "cGFzcy1wcm9vZi12ZWN0b3ItMDEyMzQ1Njc4OWFiY2Q"
+    },
+    {
+      "v": 1,
       "type": "enrol",
       "credentialId": "Y3JlZC0x",
       "publicKey": "cHVibGljLWtleQ",
@@ -125,17 +132,17 @@
       "id": "img-3",
       "sessionId": "session-1",
       "turn": 2,
-      "ref": "C:\\work\\shots\\far-side.png",
-      "full": true
+      "ref": "shot.png",
+      "choice": "C:\\work\\shots\\shot.png"
     },
     {
       "v": 1,
       "type": "openImage",
-      "id": "img-3",
+      "id": "img-4",
       "sessionId": "session-1",
       "turn": 2,
-      "ref": "shot.png",
-      "choice": "C:\\work\\shots\\shot.png"
+      "ref": "C:\\work\\shots\\far-side.png",
+      "full": true
     },
     {
       "v": 1,
@@ -159,6 +166,13 @@
       "v": 1,
       "type": "challenge",
       "nonce": "bm9uY2Utdg",
+      "requireUV": true,
+      "passId": "cGFzcy1pZC0wMTIzNDU2Nw"
+    },
+    {
+      "v": 1,
+      "type": "challenge",
+      "nonce": "bm9uY2Utdg",
       "enrolUV": true
     },
     {
@@ -172,6 +186,15 @@
       "type": "authed",
       "proof": "V_PUjTlPAJExww1PqbcLvonbQTK69ga0LH1brNWFPP0",
       "deviceKey": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"
+    },
+    {
+      "v": 1,
+      "type": "authed",
+      "proof": "V_PUjTlPAJExww1PqbcLvonbQTK69ga0LH1brNWFPP0",
+      "pass": {
+        "id": "cGFzcy1pZC0wMTIzNDU2Nw",
+        "secret": "cGFzcy1zZWNyZXQtMDEyMzQ1Njc4OWFiY2RlZmdoaWo"
+      }
     },
     {
       "v": 1,
@@ -202,6 +225,15 @@
       "v": 1,
       "type": "enrolled",
       "ok": true
+    },
+    {
+      "v": 1,
+      "type": "enrolled",
+      "ok": true,
+      "pass": {
+        "id": "cGFzcy1pZC0wMTIzNDU2Nw",
+        "secret": "cGFzcy1zZWNyZXQtMDEyMzQ1Njc4OWFiY2RlZmdoaWo"
+      }
     },
     {
       "v": 1,

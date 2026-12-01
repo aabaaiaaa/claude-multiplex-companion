@@ -56,6 +56,15 @@ export const routeKind = route => (route.relayed ? "relayed" : "direct");
 /** How long a hidden page keeps its own TURN relay before releasing it. */
 export const HIDDEN_RELEASE_MS = 60_000;
 
+/** How long the page may be hidden, as when the phone locks or another app is in front, before it
+ *  drops its screen-lock pass and the next reconnect asks for the screen lock again. */
+export const LOCK_PASS_GRACE_MS = 10_000;
+
+const isB64 = x => typeof x === "string" && /^[A-Za-z0-9_-]{16,256}$/.test(x);
+
+/** The app's screen-lock pass, `{ id, secret }`, or null for anything else. */
+export const validLockPass = p => (p && typeof p === "object" && isB64(p.id) && isB64(p.secret) ? { id: p.id, secret: p.secret } : null);
+
 /** Wait this long before each retry; the last value repeats. */
 const RETRY_MS = [1000, 2000, 5000, 10000];
 
@@ -205,16 +214,70 @@ export class Connection {
     /** Whether the route in use goes through this phone's own TURN allocation. */
     this.ownRelay = false;
     this.hiddenTimer = null;
+    /** The app's screen-lock pass, kept only here in memory: a reconnect proves it instead of
+     *  asking for the screen lock, while the page hasn't been hidden for longer than the grace. */
+    this.lockPass = null;
+    /** When the page was last hidden, while it still is. */
+    this.hiddenSince = document.visibilityState === "hidden" ? Date.now() : null;
+    this.lockPassTimer = null;
     document.addEventListener("visibilitychange", () => {
       clearTimeout(this.hiddenTimer);
       this.hiddenTimer = null;
       if (document.visibilityState === "visible") {
+        // Before reconnecting, so a pass hidden past the grace isn't used. Timers may not run
+        // while hidden, so the time is checked too.
+        this.expireLockPass();
+        this.hiddenSince = null;
+        clearTimeout(this.lockPassTimer);
+        this.lockPassTimer = null;
         if (this.status === "reconnecting") this.retryNow();
-      } else if (this.ownRelay) {
-        this.armHiddenRelease();
+      } else {
+        this.hiddenSince ??= Date.now();
+        clearTimeout(this.lockPassTimer);
+        if (this.lockPass) this.lockPassTimer = setTimeout(() => this.dropLockPass("hidden"), LOCK_PASS_GRACE_MS);
+        if (this.ownRelay) this.armHiddenRelease();
       }
     });
-    window.addEventListener("pagehide", () => this.releaseRelay());
+    window.addEventListener("pagehide", () => {
+      this.dropLockPass("closed");
+      this.releaseRelay();
+    });
+  }
+
+  /** Forgets the screen-lock pass; the next reconnect asks for the screen lock. */
+  dropLockPass(why) {
+    clearTimeout(this.lockPassTimer);
+    this.lockPassTimer = null;
+    if (!this.lockPass) return;
+    this.lockPass = null;
+    const reasons = {
+      hidden: `the page was hidden for over ${LOCK_PASS_GRACE_MS / 1000}s`,
+      closed: "the page was closed",
+      refused: "the app didn't take it",
+      replaced: "the app no longer has it",
+    };
+    this.log(`Screen lock: the pass is dropped (${reasons[why] ?? why}); the next reconnect asks for the screen lock`);
+  }
+
+  expireLockPass() {
+    if (this.hiddenSince !== null && Date.now() - this.hiddenSince > LOCK_PASS_GRACE_MS) this.dropLockPass("hidden");
+  }
+
+  /** Keeps a pass the app gave, while the page is in use. */
+  takeLockPass(raw) {
+    const pass = validLockPass(raw);
+    if (!pass) return;
+    const hiddenFor = this.hiddenSince === null ? 0 : Date.now() - this.hiddenSince;
+    // Given while hidden past the grace, as over a slow link: the screen lock may be on again.
+    if (hiddenFor > LOCK_PASS_GRACE_MS) {
+      this.dropLockPass("hidden");
+      return;
+    }
+    this.lockPass = pass;
+    if (this.hiddenSince !== null) {
+      clearTimeout(this.lockPassTimer);
+      this.lockPassTimer = setTimeout(() => this.dropLockPass("hidden"), LOCK_PASS_GRACE_MS - hiddenFor);
+    }
   }
 
   start() {
@@ -229,9 +292,10 @@ export class Connection {
   }
 
   /** Answers the app's challenge with the code or the device key, bound to this connection. When
-   *  the app asks for the screen lock on a reconnect, it waits for `unlock()` instead. `enrolUV`:
-   *  once the app has proved itself, the page sets the screen lock up before anything else. */
-  async answerChallenge(conn, nonce, requireUV, enrolUV, confirm) {
+   *  the app asks for the screen lock on a reconnect, it waits for `unlock()` instead, unless this
+   *  page still holds the pass `passId` names. `enrolUV`: once the app has proved itself, the page
+   *  sets the screen lock up before anything else. */
+  async answerChallenge(conn, nonce, requireUV, enrolUV, confirm, passId = null) {
     // Marked at once, so a second challenge on this connection is ignored.
     conn.challenge = { nonce };
     const kind = this.pairing.code ? "pair" : "device";
@@ -245,6 +309,15 @@ export class Connection {
     }
     const uv = requireUV && kind === "device";
     conn.challenge = { nonce, secret, fps, uv, enrol: enrolUV && !uv, confirm };
+    this.expireLockPass();
+    const pass = uv && this.lockPass && this.lockPass.id === passId ? this.lockPass : null;
+    if (pass) {
+      conn.challenge.viaPass = pass;
+      this.log("Screen lock: not asked again, as this page has stayed open since it was passed");
+      await this.sendAuth(conn, kind, undefined, pass);
+      return;
+    }
+    if (uv && this.lockPass) this.dropLockPass("replaced");
     if (uv) {
       // The phone's prompt needs a tap on Safari, so the page asks for one rather than prompting.
       this.log("Screen lock: the app asks for it before this phone reconnects");
@@ -254,13 +327,16 @@ export class Connection {
     await this.sendAuth(conn, kind);
   }
 
-  async sendAuth(conn, kind, webauthn) {
+  /** `pass`: the screen-lock pass to prove instead of `webauthn`. */
+  async sendAuth(conn, kind, webauthn, pass = null) {
     const c = conn.challenge;
     c.sent = true;
     const p = await proof(c.secret, "phone", c.nonce, c.fps.app, c.fps.phone);
+    const passProof = pass ? await proof(pass.secret, "phone", c.nonce, c.fps.app, c.fps.phone) : null;
     if (conn !== this.conn) return;
-    this.send({ type: "auth", kind, proof: p, ...(webauthn ? { webauthn } : {}) });
-    this.log(`Pairing check: answered with ${kind === "pair" ? "the code" : webauthn ? "this phone's key and screen lock" : "this phone's key"}`);
+    this.send({ type: "auth", kind, proof: p, ...(webauthn ? { webauthn } : passProof ? { passProof } : {}) });
+    const how = kind === "pair" ? "the code" : webauthn ? "this phone's key and screen lock" : pass ? "this phone's key and the page's pass" : "this phone's key";
+    this.log(`Pairing check: answered with ${how}`);
   }
 
   /** Asks the phone for its screen lock, from a tap on Unlock, and answers the app's challenge
@@ -304,6 +380,7 @@ export class Connection {
       conn.enrolling = false;
       if (m.ok === true) {
         this.saveScreenLock(wait.credentialId);
+        this.takeLockPass(m.pass);
         this.log("Screen lock: set up; reconnecting now asks for it");
       }
       this.letIn(conn);
@@ -338,6 +415,8 @@ export class Connection {
       this.pairing = { peer, server, stun, turn, turnPausedUntilMs, deviceKey: m.deviceKey };
       store(() => localStorage.setItem(PAIRING_KEY, JSON.stringify(this.pairing)));
     }
+    // Only after a challenge for the screen lock, which this page has just passed.
+    if (c.uv) this.takeLockPass(m.pass);
     clearTimeout(this.challengeTimer);
     this.log("Pairing check: passed");
     this.unavailable = 0;
@@ -425,6 +504,13 @@ export class Connection {
       // Each connection starts plain; its welcome says whether the app takes compressed messages.
       conn.wire = createWire(m => { if (conn.open) conn.send(m); }, m => {
         if (conn !== this.conn || !m || m.v !== 1) return;
+        if (m.type === "goodbye" && m.reason === "refused" && conn.challenge?.viaPass && !conn.authed) {
+          // Not this phone's screen lock that failed: the next try asks for it.
+          this.log("Pairing check: the app didn't take this page's pass");
+          this.dropLockPass("refused");
+          this.scheduleRetry();
+          return;
+        }
         if (m.type === "goodbye" && m.reason === "refused") {
           this.log(conn.confirming ? "Pairing: not confirmed at the computer" : "Pairing check: refused by the app");
           this.end(conn.confirming ? "notConfirmed" : conn.challenge?.uv || conn.challenge?.enrol ? "lockRefused" : "refused");
@@ -454,7 +540,8 @@ export class Connection {
         }
         if (!conn.authed) {
           if (m.type === "challenge" && typeof m.nonce === "string" && !conn.challenge) {
-            this.answerChallenge(conn, m.nonce, m.requireUV === true, m.enrolUV === true, m.confirmPairing === true).catch(() => this.end("unverified"));
+            const passId = typeof m.passId === "string" ? m.passId : null;
+            this.answerChallenge(conn, m.nonce, m.requireUV === true, m.enrolUV === true, m.confirmPairing === true, passId).catch(() => this.end("unverified"));
           } else if (m.type === "authed" && typeof m.proof === "string") {
             this.checkApp(conn, m).catch(() => this.end("unverified"));
           }
@@ -466,7 +553,13 @@ export class Connection {
         else this.onMessage(m);
       }, text => this.log(text));
       conn.on("data", raw => conn.wire.receive(raw));
-      conn.on("close", () => { if (conn === this.conn) { this.log("Direct connection: closed"); this.scheduleRetry(); } });
+      conn.on("close", () => {
+        if (conn !== this.conn) return;
+        this.log("Direct connection: closed");
+        // Closed while the app checked the pass, as when it was replaced meanwhile: ask next time.
+        if (conn.challenge?.viaPass && !conn.authed) this.dropLockPass("refused");
+        this.scheduleRetry();
+      });
       conn.on("error", err => { if (conn === this.conn) { this.log(`Direct connection error: ${err?.type ?? err}`); this.scheduleRetry(); } });
     });
     peer.on("error", err => {
@@ -700,6 +793,8 @@ export class Connection {
     clearTimeout(this.challengeTimer);
     clearTimeout(this.timer);
     this.timer = null;
+    clearTimeout(this.lockPassTimer);
+    this.lockPass = null;
     store(() => localStorage.removeItem(PAIRING_KEY));
     this.dropPeer();
     this.setStatus("ended");
