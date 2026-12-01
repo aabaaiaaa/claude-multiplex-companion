@@ -579,7 +579,7 @@ test("with imageChoices, a name that matches several images lists them, and a ta
   await expect(viewerButton(phone)).toHaveCount(2);
   await choiceButtons(phone).nth(1).click();
   expect(await shownHash(phone)).toBe(hashes[1]);
-  await expect(phone.locator(".image-viewer .viewer-title")).toHaveText("shot.png");
+  await expect(phone.locator(".image-viewer .viewer-title")).toHaveText(TWINS[1]);
   const [first, second] = await requests(desk);
   expect(first).toEqual({ v: 1, type: "openImage", id: expect.any(String), sessionId: "session-1", turn: 7, ref: "shot.png" });
   expect(second).toEqual({ ...first, id: expect.any(String), choice: TWINS[1] });

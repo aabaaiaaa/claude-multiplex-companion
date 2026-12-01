@@ -111,7 +111,8 @@ export function requestImage({ sessionId, turn, ref, choice }) {
   const request = requestOf({ sessionId, turn, ref, choice });
   const id = newId();
   current = { id, ...request, parts: null };
-  openViewer(lastPart(ref));
+  // A picked file is titled by its path: every choice has the same name.
+  openViewer(choice ?? lastPart(ref));
   if (!page.send({ type: "openImage", id, ...request })) failed(request);
   else armStallTimer();
 }
