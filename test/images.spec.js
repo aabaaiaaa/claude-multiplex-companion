@@ -426,9 +426,10 @@ test("the back button closes the viewer and stays on the chat", async ({ context
 /**
  * Gives the desk an image for `ref`: a small real PNG, padded with random bytes to `size` if
  * given (still decodable: what follows a PNG's end is ignored); `extra` adds `stopAfter` or
- * `skip`. Returns the bytes' SHA-256, to compare with what's shown.
+ * `skip`; with `choice`, it's what an `openImage` picking that path finds. Returns the bytes'
+ * SHA-256, to compare with what's shown.
  */
-const giveImage = (desk, ref, { size, ...extra } = {}) => desk.evaluate(async ([ref, size, extra]) => {
+const giveImage = (desk, ref, { size, choice, ...extra } = {}) => desk.evaluate(async ([ref, size, choice, extra]) => {
   const canvas = document.createElement("canvas");
   canvas.width = 40; canvas.height = 30;
   const g = canvas.getContext("2d");
@@ -441,12 +442,18 @@ const giveImage = (desk, ref, { size, ...extra } = {}) => desk.evaluate(async ([
     for (let at = 0; at < size; at += 65536) crypto.getRandomValues(bytes.subarray(at, at + 65536));
     bytes.set(png);
   }
-  window.desk.images[ref] = { type: "image/png", bytes, ...extra };
+  const image = { type: "image/png", bytes, ...extra };
+  if (choice === undefined) window.desk.images[ref] = image;
+  else ((window.desk.images[ref] ??= {}).chosen ??= {})[choice] = image;
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, "0")).join("");
-}, [ref, size, extra]);
+}, [ref, size, choice, extra]);
 
-const giveError = (desk, ref, error) => desk.evaluate(([ref, error]) => { window.desk.images[ref] = { error }; }, [ref, error]);
+/** Gives the desk `error` for `ref`, keeping the images `chosen` for it; `extra` adds `choices`,
+ *  sent as they are. */
+const giveError = (desk, ref, error, extra = {}) => desk.evaluate(([ref, error, extra]) => {
+  window.desk.images[ref] = { chosen: window.desk.images[ref]?.chosen, error, ...extra };
+}, [ref, error, extra]);
 
 /** The SHA-256 of the image the viewer shows, once it shows one. */
 async function shownHash(phone) {
@@ -540,6 +547,141 @@ test("a name that matches more than one image says so, with the same button", as
   await expect(phone.locator(".image-viewer .viewer-title")).toHaveText("rel.jpeg");
   await expect(viewerStatus(phone)).toHaveText("Found more than one `shots\\rel.jpeg`.");
   await expect(viewerButton(phone)).toHaveText("Ask Claude for the full path");
+});
+
+const TWINS = ["C:\\work\\proj\\shot.png", "C:\\work\\shots\\shot.png"];
+const AMBIGUOUS = "Found more than one `shot.png`.";
+const WHICH = "Claude gave only `shot.png`. Which one?";
+const ASK = "Ask Claude for the full path";
+const choiceButtons = phone => phone.locator(".image-viewer .viewer-actions button.viewer-choice");
+const closeViewer = async phone => {
+  await phone.locator(".viewer-close").click();
+  await expect(phone.locator(".image-viewer")).toBeHidden();
+};
+
+/** A desk that finds `shot.png` in both of TWINS, each a different image, answering the name
+ *  with `extra` (its `choices`); the chat names it. Returns the two images' hashes. */
+async function twins(desk, extra = { choices: TWINS }) {
+  const hashes = [];
+  for (const choice of TWINS) hashes.push(await giveImage(desk, "shot.png", { choice, size: 2000 }));
+  await giveError(desk, "shot.png", "ambiguous", extra);
+  await show(desk, "Check", "Saved as `shot.png`.");
+  return hashes;
+}
+
+test("with imageChoices, a name that matches several images lists them, and a tap opens that one", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imageChoices"]);
+  const hashes = await twins(desk);
+  await phone.locator(".image-ref").click();
+  await expect(viewerStatus(phone)).toHaveText(WHICH);
+  await expect(choiceButtons(phone)).toHaveText(TWINS);
+  // Just the paths: nothing to ask Claude.
+  await expect(viewerButton(phone)).toHaveCount(2);
+  await choiceButtons(phone).nth(1).click();
+  expect(await shownHash(phone)).toBe(hashes[1]);
+  await expect(phone.locator(".image-viewer .viewer-title")).toHaveText("shot.png");
+  const [first, second] = await requests(desk);
+  expect(first).toEqual({ v: 1, type: "openImage", id: expect.any(String), sessionId: "session-1", turn: 7, ref: "shot.png" });
+  expect(second).toEqual({ ...first, id: expect.any(String), choice: TWINS[1] });
+  expect(second.id).not.toBe(first.id);
+  // The first was answered, so there was nothing to cancel.
+  expect(await desk.evaluate(() => window.desk.cancelled)).toEqual([]);
+});
+
+test("a pick that fails says so as for any image, and Try again asks for the same pick", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imageChoices"]);
+  await show(desk, "Check", "Saved as `shot.png`.");
+  const hash = await giveImage(desk, "shot.png", { choice: TWINS[0], size: 200_000, skip: 1 });
+  await giveError(desk, "shot.png", "ambiguous", { choices: TWINS });
+  await phone.locator(".image-ref").click();
+  await choiceButtons(phone).nth(0).click();
+  await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
+  await expect(viewerButton(phone)).toHaveText("Try again");
+  await desk.evaluate(c => { delete window.desk.images["shot.png"].chosen[c].skip; }, TWINS[0]);
+  await viewerButton(phone).click();
+  expect(await shownHash(phone)).toBe(hash);
+  const [, picked, again] = await requests(desk);
+  expect(picked.choice).toBe(TWINS[0]);
+  expect(again).toEqual({ ...picked, id: expect.any(String) });
+  // One the app refuses, as when that file has gone since.
+  await closeViewer(phone);
+  await phone.locator(".image-ref").click();
+  await choiceButtons(phone).nth(1).click();
+  await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
+  await expect(viewerButton(phone)).toHaveCount(0);
+});
+
+test("without imageChoices, or without choices, a name that matches several says so as before", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "plainPaths"]);
+  await twins(desk);
+  await phone.locator(".image-ref").click();
+  await expect(viewerStatus(phone)).toHaveText(AMBIGUOUS);
+  await expect(viewerButton(phone)).toHaveText(ASK);
+  await closeViewer(phone);
+  // imageChoices means nothing without images.
+  await desk.evaluate(() => window.desk.send({ type: "features", features: ["imageChoices"] }));
+  await expect(phone.locator(".image-ref")).toHaveCount(0);
+  await desk.evaluate(() => window.desk.send({ type: "features", features: ["images", "imageChoices"] }));
+  await giveError(desk, "shot.png", "ambiguous");
+  await phone.locator(".image-ref").click();
+  await expect(viewerStatus(phone)).toHaveText(AMBIGUOUS);
+  await expect(viewerButton(phone)).toHaveText(ASK);
+  await syncPoint(desk, phone);
+  expect((await requests(desk)).map(m => m.choice)).toEqual([undefined, undefined]);
+});
+
+test("the list goes back to asking Claude once the app stops offering it", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imageChoices"]);
+  await twins(desk);
+  await phone.locator(".image-ref").click();
+  await expect(choiceButtons(phone)).toHaveCount(2);
+  await desk.evaluate(() => window.desk.send({ type: "features", features: ["images"] }));
+  await expect(viewerStatus(phone)).toHaveText(AMBIGUOUS);
+  await expect(viewerButton(phone)).toHaveText(ASK);
+});
+
+test("choices the page can't use are ignored, and the name says so as before", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imageChoices"]);
+  await show(desk, "Check", "Saved as `shot.png`.");
+  const many = Array.from({ length: 21 }, (_, i) => `C:\\work\\p${i}\\shot.png`);
+  const bad = [
+    null, TWINS[0], { 0: TWINS[0], 1: TWINS[1], length: 2 }, [], [TWINS[0]], [TWINS[0], ""], [TWINS[0], 7],
+    [TWINS[0], null], [TWINS[0], [TWINS[1]]], many, [TWINS[0], `C:\\${"a".repeat(32_765)}`],
+  ];
+  for (const choices of bad) {
+    await giveError(desk, "shot.png", "ambiguous", { choices });
+    await phone.locator(".image-ref").click();
+    await expect(viewerStatus(phone), JSON.stringify(choices).slice(0, 60)).toHaveText(AMBIGUOUS);
+    await expect(viewerButton(phone)).toHaveText(ASK);
+    await closeViewer(phone);
+  }
+});
+
+test("the list takes 20 paths of up to 32,767 characters, as text, and scrolls at phone width", async ({ context }) => {
+  const { desk, phone } = await open(context, ["images", "imageChoices"]);
+  await phone.setViewportSize({ width: 360, height: 640 });
+  await show(desk, "Check", "Saved as `shot.png`.");
+  const markup = "C:\\work\\<b>bold</b>\\shot.png";
+  const longest = `C:\\${"a".repeat(32_764)}`;
+  const paths = [markup, longest, ...Array.from({ length: 18 }, (_, i) => `C:\\work\\p${i}\\shot.png`)];
+  await giveError(desk, "shot.png", "ambiguous", { choices: paths });
+  await phone.locator(".image-ref").click();
+  await expect(viewerStatus(phone)).toHaveText(WHICH);
+  await expect(choiceButtons(phone)).toHaveCount(20);
+  await expect(choiceButtons(phone).nth(0)).toHaveText(markup);
+  await expect(phone.locator(".image-viewer .viewer-actions b")).toHaveCount(0);
+  expect(await choiceButtons(phone).nth(1).textContent()).toBe(longest);
+  const widths = await phone.evaluate(() => ({ page: document.documentElement.scrollWidth, view: window.innerWidth }));
+  expect(widths.page).toBeLessThanOrEqual(widths.view);
+  // A finger can scroll the list, which runs past the screen; the image's own gestures can't.
+  expect(await phone.locator(".viewer-stage").evaluate(s => getComputedStyle(s).touchAction)).toBe("pan-y");
+  const message = phone.locator(".viewer-message");
+  expect(await message.evaluate(m => m.scrollHeight > m.clientHeight && getComputedStyle(m).overflowY)).toBe("auto");
+  await choiceButtons(phone).nth(19).click();
+  await expect.poll(async () => (await requests(desk)).at(-1).choice).toBe(paths[19]);
+  // Not one the desk has, so it refuses.
+  await expect(viewerStatus(phone)).toHaveText("Couldn't load the image.");
+  expect(await phone.locator(".viewer-stage").evaluate(s => getComputedStyle(s).touchAction)).toBe("none");
 });
 
 test("the ask button can't be pressed, and says why, while the session can't take a prompt", async ({ context }) => {

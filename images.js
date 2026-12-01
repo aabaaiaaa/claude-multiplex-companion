@@ -2,22 +2,29 @@
 
 import { formatMB } from "./format.js";
 import {
-  closeViewer, onViewerClose, openViewer, viewerAction, viewerError, viewerNotice, viewerProgress, viewerReplace, viewerShow,
+  closeViewer, onViewerClose, openViewer, viewerAction, viewerChoices, viewerError, viewerNotice, viewerProgress, viewerReplace,
+  viewerShow,
 } from "./viewer.js";
 
 const LOAD_FAILED = "Couldn't load the image.";
 /** A request that hears nothing for this long is given up. */
 const STALL_MS = 20_000;
+/** The most `choices` the page lists, and the longest path it takes in one (Windows' longest). */
+const MAX_CHOICES = 20;
+const MAX_CHOICE_CHARS = 32_767;
 
 /** What the page gives this module: `send(m)` (false when not connected), `promptBlock()` (why
- *  the open session can't take a prompt now, or "") and `submitPrompt(text)`. */
-let page = { send: () => false, promptBlock: () => "", submitPrompt: () => false };
+ *  the open session can't take a prompt now, or ""), `submitPrompt(text)` and `imageChoices()`
+ *  (whether the app said `imageChoices`). */
+let page = { send: () => false, promptBlock: () => "", submitPrompt: () => false, imageChoices: () => false };
 
-/** The request in flight: { id, sessionId, turn, ref, full, original, mime, size, parts, got, bytes },
- *  `parts` set once the app's `image` reply says how many pieces; null when none is. `full`: asked
- *  for the original of the reduced image on screen; `original`: what the reply says it is. */
+/** The request in flight: { id, sessionId, turn, ref, choice, full, original, mime, size, parts, got, bytes },
+ *  `parts` set once the app's `image` reply says how many pieces; null when none is. `choice`: the
+ *  path picked from an ambiguous name's `choices`; `full`: asked for the original of the reduced
+ *  image on screen; `original`: what the reply says it is. */
 let current = null;
-/** The error shown with an ask button, kept so the button follows the session's state. */
+/** The error shown with an ask button, or the paths to pick from, kept so what's shown follows
+ *  the session's state and the app's features. */
 let asking = null;
 /** Gives up the request in flight once it has heard nothing for `STALL_MS`. */
 let stallTimer = null;
@@ -32,7 +39,17 @@ export const lastPart = ref => ref.slice(Math.max(ref.lastIndexOf("\\"), ref.las
 /** A drive-letter (`C:\`, `C:/`) or rooted (`\`, `/`) path. */
 const isFullPath = ref => /^[A-Za-z]:[\\/]/.test(ref) || /^[\\/]/.test(ref);
 
-const requestOf = c => ({ sessionId: c.sessionId, turn: c.turn, ref: c.ref, ...(c.full && { full: true }) });
+const requestOf = c => ({
+  sessionId: c.sessionId, turn: c.turn, ref: c.ref, ...(c.choice !== undefined && { choice: c.choice }), ...(c.full && { full: true }),
+});
+
+/** The paths an `ambiguous` answer lists to pick from, or null unless it's 2 to MAX_CHOICES
+ *  non-empty strings of at most MAX_CHOICE_CHARS. */
+function choicesOf(m) {
+  const list = m.choices;
+  if (!Array.isArray(list) || list.length < 2 || list.length > MAX_CHOICES) return null;
+  return list.every(p => typeof p === "string" && p !== "" && p.length <= MAX_CHOICE_CHARS) ? list : null;
+}
 
 function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -86,30 +103,41 @@ function endCurrent(keepReduced = false) {
   else viewerError(LOAD_FAILED);
 }
 
-/** Asks the app for the image `ref` named in turn `turn`, and opens the viewer for it. */
-export function requestImage({ sessionId, turn, ref }) {
+/** Asks the app for the image `ref` named in turn `turn`, or for the file `choice` of those it
+ *  matches, and opens the viewer for it. */
+export function requestImage({ sessionId, turn, ref, choice }) {
   cancelCurrent();
   asking = null;
-  const request = { sessionId, turn, ref };
+  const request = requestOf({ sessionId, turn, ref, choice });
   const id = newId();
   current = { id, ...request, parts: null };
   openViewer(lastPart(ref));
-  if (!page.send({ type: "openImage", id, sessionId, turn, ref })) failed(request);
+  if (!page.send({ type: "openImage", id, ...request })) failed(request);
   else armStallTimer();
 }
 
 /** Asks for the original of the reduced image on screen, which stays until it has all arrived. */
-function requestFull({ sessionId, turn, ref }) {
+function requestFull({ sessionId, turn, ref, choice }) {
   cancelCurrent();
   asking = null;
+  const request = requestOf({ sessionId, turn, ref, choice, full: true });
   const id = newId();
-  current = { id, sessionId, turn, ref, full: true, parts: null };
+  current = { id, ...request, parts: null };
   viewerNotice("Loading…");
-  if (!page.send({ type: "openImage", id, sessionId, turn, ref, full: true })) failed(requestOf(current));
+  if (!page.send({ type: "openImage", id, ...request })) failed(request);
   else armStallTimer();
 }
 
+/** Whether the paths to pick from are on screen, rather than the ask button. */
+const listing = () => Boolean(asking?.choices && page.imageChoices());
+
 function showAsk() {
+  if (listing()) {
+    const { ref, request, choices } = asking;
+    viewerChoices(`Claude gave only \`${ref}\`. Which one?`,
+      choices.map(choice => ({ label: choice, onPress: () => requestImage({ ...request, choice }) })));
+    return;
+  }
   const reason = page.promptBlock();
   const ask = asking;
   viewerError(ask.text, {
@@ -123,7 +151,8 @@ function showAsk() {
   });
 }
 
-function showError(request, error) {
+/** `choices`: the paths an `ambiguous` answer lists, or null. */
+function showError(request, error, choices) {
   const { ref } = request;
   if (request.full) {
     failed(request);
@@ -137,7 +166,9 @@ function showError(request, error) {
     viewerError(`\`${ref}\` isn't there any more.`);
     return;
   }
-  asking = { ref, text: error === "ambiguous" ? `Found more than one \`${ref}\`.` : `Couldn't find \`${ref}\`.` };
+  asking = error === "ambiguous"
+    ? { ref, text: `Found more than one \`${ref}\`.`, request, choices }
+    : { ref, text: `Couldn't find \`${ref}\`.` };
   showAsk();
 }
 
@@ -157,7 +188,7 @@ export function takeImageMessage(m) {
     if (m.error) {
       stopStallTimer();
       current = null;
-      showError(request, m.error);
+      showError(request, m.error, choicesOf(m));
       return;
     }
     if (!Number.isInteger(m.pieces) || m.pieces < 0) { failed(request); return; }
@@ -206,9 +237,11 @@ export function imagesStatus(status) {
   closeViewer();
 }
 
-/** The app's list of what it lets this phone do: without images, the one in flight won't come. */
+/** The app's list of what it lets this phone do: without images, the one in flight won't come;
+ *  without imageChoices, paths on screen to pick from give way to the ask button. */
 export function imagesFeatures(features) {
   if (!(Array.isArray(features) && features.includes("images"))) endCurrent();
+  if (asking?.choices && !listing()) showAsk();
 }
 
 /** The app sent an `error`, as for a session it doesn't know: the one in flight won't come. */
@@ -216,9 +249,10 @@ export function imagesAppError() {
   endCurrent(true);
 }
 
-/** The composer changed: an ask button shown follows whether the session can take a prompt. */
+/** The composer changed: an ask button shown follows whether the session can take a prompt. A
+ *  list of paths stays as it is, keeping where it's scrolled to. */
 export function imagesComposerChanged() {
-  if (asking) showAsk();
+  if (asking && !listing()) showAsk();
 }
 
 onViewerClose(() => {

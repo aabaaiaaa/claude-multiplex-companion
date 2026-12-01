@@ -12,7 +12,8 @@ straight to the app. From the page you can:
 - restart a session whose last turn failed with a certificate error, which a new process clears
   when the computer's certificates changed after it started;
 - tap an image Claude names to open it, when the app's image sharing setting is on. A big one
-  shows phone-sized first, with a Full size button for the original.
+  shows phone-sized first, with a Full size button for the original. A name that matches several
+  files lists their paths to pick from, with an app that offers it.
 
 The top bar shows today's spend as a share of today's budget. Arrows above the prompt box jump
 to the start of Claude's last response and to the end of the chat.

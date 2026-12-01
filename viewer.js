@@ -249,6 +249,22 @@ export function viewerError(text, action) {
   setAction(action);
 }
 
+/** Shows `text` in place of the image, with a button for each of `choices` (`{label, onPress}`). */
+export function viewerChoices(text, choices) {
+  if (!dialog.open) return;
+  clearImage();
+  setStatus(text);
+  actions.replaceChildren(...choices.map(choice => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "viewer-choice";
+    button.textContent = choice.label;
+    button.addEventListener("click", () => choice.onPress());
+    return button;
+  }));
+  actions.hidden = false;
+}
+
 function setAction(action) {
   actions.replaceChildren();
   actions.hidden = !action;

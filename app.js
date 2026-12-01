@@ -73,6 +73,8 @@ const state = {
   images: false,
   /** Whether a full path written without backticks also counts as an image (desktop-features.js). */
   plainPaths: false,
+  /** Whether the app lists the files a name matches, to pick one (desktop-features.js). */
+  imageChoices: false,
   /** Reconnected with a session open, until the first list says whether it's still there. */
   reopening: false,
   /** Whether the app takes `restartSession` for a row with `certError` (desktop-features.js). */
@@ -254,6 +256,7 @@ function wipe({ keepDraft = false } = {}) {
   state.unseen.clear();
   state.images = false;
   state.plainPaths = false;
+  state.imageChoices = false;
   state.certRestart = false;
   state.restarting = null;
   state.resuming = null;
@@ -391,7 +394,8 @@ function renderChat({ keepPlace = false } = {}) {
 /** Takes the app's list of what it lets this phone do; a change redraws the chat, so the
  *  image buttons appear or go. */
 function setImages(features) {
-  const { images, plainPaths } = appFeatures(features);
+  const { images, plainPaths, imageChoices } = appFeatures(features);
+  state.imageChoices = imageChoices;
   if (images === state.images && plainPaths === state.plainPaths) return;
   state.images = images;
   state.plainPaths = plainPaths;
@@ -1340,6 +1344,6 @@ setInterval(checkForUpdate, UPDATE_CHECK_MS);
 checkForUpdate();
 
 $(".version").textContent = [BUILD_INFO.version, BUILD_INFO.date, `for claude-multiplex ${MIN_DESKTOP_VERSION}+`].filter(Boolean).join(" · ");
-setupImages({ send: m => connection.send(m), promptBlock, submitPrompt });
+setupImages({ send: m => connection.send(m), promptBlock, submitPrompt, imageChoices: () => state.imageChoices });
 const screenLock = setupScreenLock({ connection, log: logLine });
 connection.start();

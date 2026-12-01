@@ -130,6 +130,15 @@
     },
     {
       "v": 1,
+      "type": "openImage",
+      "id": "img-3",
+      "sessionId": "session-1",
+      "turn": 2,
+      "ref": "shot.png",
+      "choice": "C:\\work\\shots\\shot.png"
+    },
+    {
+      "v": 1,
       "type": "cancelImage",
       "id": "img-1"
     }
@@ -178,6 +187,15 @@
       "type": "features",
       "features": [
         "images"
+      ]
+    },
+    {
+      "v": 1,
+      "type": "features",
+      "features": [
+        "images",
+        "plainPaths",
+        "imageChoices"
       ]
     },
     {
@@ -462,6 +480,18 @@
       "sessionId": "session-1",
       "ref": "C:\\work\\shots\\missing.png",
       "error": "not-found"
+    },
+    {
+      "v": 1,
+      "type": "image",
+      "id": "img-3",
+      "sessionId": "session-1",
+      "ref": "shot.png",
+      "error": "ambiguous",
+      "choices": [
+        "C:\\work\\proj\\shot.png",
+        "C:\\work\\shots\\shot.png"
+      ]
     },
     {
       "v": 1,

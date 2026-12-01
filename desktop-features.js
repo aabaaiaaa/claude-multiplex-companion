@@ -7,6 +7,9 @@ export const FEATURES = Object.freeze({
   images: "images",
   /** A full path written without backticks also counts as an image reference. Only with images. */
   plainPaths: "plainPaths",
+  /** An `ambiguous` image answer may list the paths a name matches, as `choices`, and `openImage`
+   *  takes one of them as `choice`. Only with images. */
+  imageChoices: "imageChoices",
   /** A running session whose last turn failed with a certificate error has `certError` on its
    *  row, and `restartSession` starts its claude again. */
   certRestart: "certRestart",
@@ -23,6 +26,7 @@ export function appFeatures(features) {
   return {
     images,
     plainPaths: images && has(FEATURES.plainPaths),
+    imageChoices: images && has(FEATURES.imageChoices),
     certRestart: has(FEATURES.certRestart),
     mixedQuestions: has(FEATURES.mixedQuestions),
   };

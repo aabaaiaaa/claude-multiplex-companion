@@ -94,7 +94,7 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 | `resumeSession` | `sessionId`: starts a session whose row has `canResume` |
 | `restartSession` | `sessionId`: starts the claude of a session whose row has `certError` again, in the same row. Only with `certRestart` |
 | `answer` | `sessionId`, `cardId`, `choice`: `{kind:"option",index}`, `{kind:"options",indices}` (multi-select, or one index per question), `{kind:"picks",picks}` (one list for each question, for several questions where one is ticked; only to an app with `mixedQuestions`), `{kind:"text",text}` or `{kind:"reject"}` |
-| `openImage` | `id`, a fresh random id for this request, `sessionId`, `turn`: the turn number the reference is in, `ref`: the reference as Claude wrote it. Only with the `images` capability. `full: true` (only with `imagePreview`): the original of an image the app sent reduced, for the same `sessionId`, `turn` and `ref`. Any request still in flight is cancelled first |
+| `openImage` | `id`, a fresh random id for this request, `sessionId`, `turn`: the turn number the reference is in, `ref`: the reference as Claude wrote it. Only with the `images` capability. `full: true` (only with `imagePreview`): the original of an image the app sent reduced, for the same `sessionId`, `turn` and `ref`. `choice` (only with `imageChoices`): the file picked from an `"ambiguous"` answer's `choices`, exactly as listed, for the same `sessionId`, `turn` and `ref`; see *Images*. Any request still in flight is cancelled first |
 | `cancelImage` | `id`: stop sending that image; sent when the viewer closes while it loads, or before a newer `openImage` |
 | `z` | `data`: a large message, gzipped; only once the app said `compressed`: see *Compression* |
 
@@ -119,7 +119,7 @@ Once confirmed, reconnects are never asked again. An app from before this never 
 | `error` | `message` |
 | `goodbye` | `reason`: `"disconnected"` (ended in the app), `"replaced"` (this phone connected to the app again, from another tab or browser) or `"refused"` (the pairing check failed) |
 | `usage` | `usage`: `{percent, dailyUsd, level}`, today's spend as a percentage of today's budget share, and that share in USD; `level` is `"ok"`, `"warn"` or `"alert"`. `null` when the app has no budget set |
-| `image` | `id`, `sessionId`, `ref`, then either `mime`, `size` (bytes), `pieces` (how many `imagePiece`s follow) and, only on a reduced image (`mime` is `image/webp`, sent to a page that says `imagePreview`), `original`: `{size, width, height}` of the full image, or `error`: `"not-found"`, `"ambiguous"` (more than one file matches a name), `"not-image"`, `"too-large"` or `"refused"` |
+| `image` | `id`, `sessionId`, `ref`, then either `mime`, `size` (bytes), `pieces` (how many `imagePiece`s follow) and, only on a reduced image (`mime` is `image/webp`, sent to a page that says `imagePreview`), `original`: `{size, width, height}` of the full image, or `error`: `"not-found"`, `"ambiguous"` (more than one file matches a name), `"not-image"`, `"too-large"` or `"refused"`; with `"ambiguous"`, from an app that says `imageChoices`, `choices`: the full paths of the files the name matches, for `openImage`'s `choice` |
 | `imagePiece` | `id`, `index` (from 0), `data`: up to 64 KB of the file, binary (an ArrayBuffer or typed array, as PeerJS hands it over) |
 | `imageDone` | `id`: every piece is sent; a page missing any of them shows the image couldn't be loaded |
 
@@ -155,6 +155,19 @@ and both sides test against an identical copy. A reference that isn't a full pat
 letter, or a leading `/`) the app looks for by name, which can find none or several; the page
 then offers to ask Claude for the full path.
 
+With `"imageChoices"` (see *Versions*), an `"ambiguous"` answer can carry `choices`: the full
+paths of the files the name matches, when the app can list two or more. The page then shows
+"Claude gave only `<ref>`. Which one?" with a button for each path, in the order given, in place
+of the offer to ask Claude. A tap sends `openImage` again, with a new `id`, the same `sessionId`,
+`turn` and `ref`, and `choice`: the path tapped, byte for byte as listed. The app finds the
+matches again and answers as for any image, with the header's `ref` the one sent; a `choice` that
+isn't one of them now, or a name that no longer matches several files, gets `"refused"`. Try
+again sends the same `choice`, and so does Full size for a picked image sent reduced. The page
+takes `choices` only as an array of 2 to 20 non-empty strings of at most 32,767 characters each,
+and shows them as text; anything else it treats as no `choices`. Without `"imageChoices"`, it
+ignores `choices` and says the name matched more than one file, as before, and a `features`
+message that drops it takes a list on screen back to that.
+
 ## Versions
 
 One page serves every app, so the page says which apps it works with: `MIN_DESKTOP_VERSION` in
@@ -170,6 +183,7 @@ and ignores names it doesn't know:
 |---|---|---|
 | `images` | makes image references tappable and opens them | 0.26.0, while the app's image sharing setting is on |
 | `plainPaths` | counts plain full paths as image references too; only with `images` | 0.27.0, alongside `images` |
+| `imageChoices` | lists the paths an `"ambiguous"` answer's `choices` names, and sends the one tapped as `openImage`'s `choice` (see *Images*); only with `images` | the next app release, alongside `images` |
 | `certRestart` | offers Restart session for a running session whose row has `certError`, and sends `restartSession` | 0.29.0, always |
 | `mixedQuestions` | answers several questions where one is ticked, sending `picks`; without it, such a card says to answer in the app | 0.29.0, always |
 | `imagePreview` | shows an image the app sent reduced, with a Full size button that sends `openImage` with `full: true`; the app sends a reduced image only to a page that says `imagePreview`, and names it only while `images` is on | the next app release |

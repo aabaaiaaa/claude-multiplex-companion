@@ -132,7 +132,9 @@
      * reference that isn't here gets no answer. `stopAfter: n` sends only the first n pieces,
      * holding the rest and `imageDone` for `release`; `skip: i` leaves piece i out.
      * `original` marks a reduced image, as the `image` header says; `full` is what `openImage`
-     * with `full: true` finds, shaped the same.
+     * with `full: true` finds, shaped the same. An `{ error }` sends its `choices` as they are, if
+     * it has any; `chosen[path]` is what `openImage` with that `choice` finds, and a `choice` not
+     * there is refused.
      */
     images: {},
     /** The ids the phone sent `cancelImage` for. */
@@ -161,11 +163,13 @@
   const PIECE_BYTES = 64 * 1024;
 
   function answerImage(m) {
-    const found = m.full ? desk.images[m.ref]?.full : desk.images[m.ref];
+    const entry = desk.images[m.ref];
+    const named = m.choice === undefined || !entry ? entry : entry.chosen?.[m.choice] ?? { error: "refused" };
+    const found = m.full ? named?.full : named;
     if (!found) return;
     const reply = { type: "image", id: m.id, sessionId: m.sessionId, ref: m.ref };
     if (found.error) {
-      desk.send({ ...reply, error: found.error });
+      desk.send({ ...reply, error: found.error, ...("choices" in found && { choices: found.choices }) });
       return;
     }
     const pieces = Math.ceil(found.bytes.length / PIECE_BYTES);

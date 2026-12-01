@@ -296,6 +296,11 @@ fieldset { border: 0; margin: 0 0 10px; padding: 0; }
 }
 .viewer-actions button:disabled { opacity: 0.5; }
 .viewer-reason { margin: 0; color: var(--muted); }
+/* Paths to pick from: each wraps anywhere, and a list taller than the screen scrolls by finger. */
+.viewer-stage:has(.viewer-choice) { touch-action: pan-y; }
+.viewer-message:has(.viewer-choice) { overflow-y: auto; justify-content: safe center; pointer-events: auto; }
+.viewer-actions:has(.viewer-choice) { align-self: stretch; }
+.viewer-actions .viewer-choice { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
 
 .toast {
   position: fixed; left: 16px; right: 16px; bottom: 96px; z-index: 3;
